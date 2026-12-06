@@ -52,6 +52,9 @@ command += oiiotool ("../common/grid.tif --resize 25% -o resize2.tif")
 command += oiiotool ("../common/grid.tif --resize 64x64 -o resize64.tif")
 command += oiiotool ("resize64.tif --resize 512x512 -o resize512.tif")
 
+# Display window much taller than the result: huge vertical tap count
+command += oiiotool ("--create 4x4 1 --fullsize 4x1100000 --resize:filter=triangle 4x1 -o resizetallfull.exr")
+
 # test resize with non-default from/to/offset
 command += oiiotool ("../common/grid.tif --resize:from=200x200+300+300 64x64 -o resizefrom.tif")
 command += oiiotool ("../common/grid.tif --resize:from=200x200+300+300:to=32x32 64x64 -o resizefromto.tif")
