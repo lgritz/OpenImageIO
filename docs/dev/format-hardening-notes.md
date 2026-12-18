@@ -123,8 +123,12 @@ OIIO validates geometry, checks returns, bounds its own buffers.
   Open: truncated codestream decodes silently
   (no completeness signal from OpenJPH).
   OpenJPH 0.32.0 NLT heap overflow is a library bug fixed in 0.33.0;
-  handled by version bumps only (C-8). OpenJPEG path: file
-  smaller than 14 bytes per declared tile rejected before `opj_decode`.
+  handled by version bumps only (C-8). OpenJPEG path: file too small
+  for its tiles (14 bytes each) and precincts (1 byte each), or whose
+  codeblocks (~400 bytes of bookkeeping each) fail C2, rejected before
+  `opj_decode`. Coding styles are parsed from the file: OpenJPEG 2.5.4
+  `opj_get_cstr_info` truncates the precinct sizes (byte-count `memcpy`)
+  and `opj_get_cstr_index` returned null.
 - webp: check_open + C2 moved before the decoded-image allocation; no real
   bomb reachable (libwebp caps canvas, demux cross-validates). Canvas
   cleared before a frame 0 smaller than the canvas (A12; was uninitialized
