@@ -23,6 +23,10 @@ command += diff_command("../common/tahoe-tiny.tif", "tiled.jp2")
 # sYCC colr box on a 1-channel image must not run the 3-channel conversion
 command += oiiotool("src/sycc-1chan.jp2 --printstats")
 command += oiiotool("--info -v src/bomb-tiles.j2c")
+# Few pixels, but so many precincts or codeblocks that OpenJPEG would allocate
+# GBs. Built by src/make_malformed_j2k.py.
+command += oiiotool("--info -v src/bomb-precincts.j2c")
+command += oiiotool("--info -v src/bomb-blocks.j2c")
 
 # Try to parse library_list to find the OpenJPEG version. If found, return it as
 # a single number, e.g. 2.5.3 -> 20503. Return -1 if not found.

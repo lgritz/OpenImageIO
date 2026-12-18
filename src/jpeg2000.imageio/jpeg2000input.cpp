@@ -3,6 +3,7 @@
 // https://github.com/AcademySoftwareFoundation/OpenImageIO
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <vector>
 
@@ -80,6 +81,31 @@ j2k_associateAlpha(T* data, int size, int channels, int alpha_channel,
     }
 }
 
+
+
+inline uint64_t
+ceil_div(uint64_t n, uint64_t d)
+{
+    return (n + d - 1) / d;
+}
+
+
+
+// Most blocks of size 2^lg that n > 0 samples can straddle
+inline uint64_t
+straddle(uint64_t n, int lg)
+{
+    return ((n + (uint64_t(1) << lg) - 2) >> lg) + 1;
+}
+
+
+
+inline void
+saturating_add(uint64_t& total, uint64_t bytes)
+{
+    total += std::min(bytes, UINT64_MAX - total);
+}
+
 }  // namespace
 
 
@@ -153,6 +179,17 @@ private:
 
     static bool is_jp2_header(const uint8_t header[12]);
     static bool is_j2k_header(const uint8_t header[5]);
+
+    // Coding style of one component, from the COD and COC markers
+    struct CodingStyle {
+        int levels = 0;                // Number of decompositions
+        int xcb = 6, ycb = 6;          // log2 of codeblock size
+        std::array<uint8_t, 33> prec;  // Precinct log2 sizes: h << 4 | w
+    };
+
+    int64_t find_codestream();
+    std::vector<CodingStyle> read_coding_styles();
+    bool check_layout();
 
     opj_codec_t* create_decompressor();
     void destroy_decompressor();
@@ -364,14 +401,6 @@ ojph_layout_bounds(ojph::codestream& codestream, uint64_t& min_bytes,
     if (!tsize.w || !tsize.h || extent.x <= offset.x || extent.y <= offset.y
         || extent.x <= toffset.x || extent.y <= toffset.y)
         return;
-    auto ceil_div = [](uint64_t n, uint64_t d) { return (n + d - 1) / d; };
-    // Most blocks of size 2^lg that n > 0 samples can straddle
-    auto straddle = [](uint64_t n, int lg) {
-        return ((n + (uint64_t(1) << lg) - 2) >> lg) + 1;
-    };
-    auto add = [](uint64_t& total, uint64_t bytes) {
-        total += std::min(bytes, UINT64_MAX - total);
-    };
     uint64_t ntiles   = clamped_mult64(ceil_div(extent.x - toffset.x, tsize.w),
                                        ceil_div(extent.y - toffset.y, tsize.h));
     uint64_t tw       = std::min(tsize.w, extent.x - offset.x);
@@ -391,9 +420,9 @@ ojph_layout_bounds(ojph::codestream& codestream, uint64_t& min_bytes,
             uint64_t sy = dsy << (levels - r);
             uint64_t rw = ceil_div(extent.x, sx) - ceil_div(offset.x, sx);
             uint64_t rh = ceil_div(extent.y, sy) - ceil_div(offset.y, sy);
-            add(min_bytes,
-                clamped_mult64(ceil_div(rw, uint64_t(1) << logpp.w),
-                               ceil_div(rh, uint64_t(1) << logpp.h)));
+            saturating_add(min_bytes,
+                           clamped_mult64(ceil_div(rw, uint64_t(1) << logpp.w),
+                                          ceil_div(rh, uint64_t(1) << logpp.h)));
             // Codeblocks of bands of r > 0 are capped at half a precinct.
             uint32_t off = r > 0;
             int xcb      = int(logpp.w >= off ? std::min(logcb.w, logpp.w - off)
@@ -402,9 +431,10 @@ ojph_layout_bounds(ojph::codestream& codestream, uint64_t& min_bytes,
                                               : logcb.h);
             uint64_t stride = ((uint64_t(1) << xcb) + 15) & ~uint64_t(15);
             uint64_t cols   = straddle(ceil_div(tw, dsx), xcb);
-            add(per_tile,
-                clamped_mult64(r ? 3 : 1,
-                               clamped_mult64(cols, (stride * 8) << ycb)));
+            saturating_add(per_tile,
+                           clamped_mult64(r ? 3 : 1,
+                                          clamped_mult64(cols, (stride * 8)
+                                                                   << ycb)));
         }
     }
     cb_bytes = clamped_mult64(ntiles, per_tile);
@@ -797,17 +827,9 @@ Jpeg2000Input::open(const std::string& name, ImageSpec& p_spec)
             return false;
         }
 
-        // Every tile needs at least one tile-part (a 14-byte SOT+SOD).
-        if (opj_codestream_info_v2_t* cinfo = opj_get_cstr_info(m_codec)) {
-            uint64_t min_bytes = uint64_t(cinfo->tw) * uint64_t(cinfo->th) * 14;
-            opj_destroy_cstr_info(&cinfo);
-            if (filesize && min_bytes > filesize) {
-                errorfmt(
-                    "{} header's tile layout needs at least {} bytes, but the file is only {} bytes; probably a corrupt or malicious header",
-                    format_name(), min_bytes, filesize);
-                close();
-                return false;
-            }
+        if (!check_layout()) {
+            close();
+            return false;
         }
     }
 
@@ -1013,6 +1035,171 @@ Jpeg2000Input::is_j2k_header(const uint8_t header[5])
 {
     const uint8_t j2k_header[] = { 0xFF, 0x4F, 0xFF, 0x51, 0x00 };
     return memcmp(header, j2k_header, sizeof(j2k_header)) == 0;
+}
+
+
+
+// Return the file offset of the codestream, or -1 if not found.
+int64_t
+Jpeg2000Input::find_codestream()
+{
+    uint8_t buf[16];
+    if (ioproxy()->pread(buf, 12, 0) != 12)
+        return -1;
+    if (!is_jp2_header(buf))
+        return 0;
+    auto be32 = [&](int i) {
+        return uint32_t(buf[i]) << 24 | uint32_t(buf[i + 1]) << 16
+               | uint32_t(buf[i + 2]) << 8 | uint32_t(buf[i + 3]);
+    };
+    const uint64_t filesize = ioproxy()->size();
+    for (uint64_t pos = 0; pos < filesize && filesize - pos >= 8;) {
+        memset(buf, 0, sizeof(buf));
+        ioproxy()->pread(buf, sizeof(buf), pos);
+        uint64_t len    = be32(0);
+        uint64_t header = 8;
+        if (len == 1) {
+            len    = uint64_t(be32(8)) << 32 | be32(12);
+            header = 16;
+        }
+        if (be32(4) == 0x6a703263)  // "jp2c"
+            return int64_t(pos + header);
+        if (len < header || len > filesize - pos)
+            break;
+        pos += len;
+    }
+    return -1;
+}
+
+
+
+// Read every component's coding style from the main header. This parses the
+// file because OpenJPEG (as of 2.5.4) has no reliable way to ask:
+// opj_get_cstr_info() fills in only the first quarter of the precinct sizes.
+// Return an empty vector upon failure.
+std::vector<Jpeg2000Input::CodingStyle>
+Jpeg2000Input::read_coding_styles()
+{
+    // Marker segments that OpenJPEG skips by length. It scans past any others
+    // two bytes at a time, so do the same to see the same markers it does.
+    static const uint8_t known[] = { 0x50, 0x51, 0x52, 0x53, 0x55, 0x57, 0x58,
+                                     0x59, 0x5c, 0x5d, 0x5e, 0x5f, 0x60, 0x61,
+                                     0x63, 0x64, 0x74, 0x75, 0x77, 0x78 };
+    std::vector<CodingStyle> styles(m_image->numcomps);
+    bool found  = false;
+    int64_t pos = find_codestream();
+    if (pos < 0)
+        return {};
+    pos += 2;  // Skip SOC
+    for (;;) {
+        // Marker, length, and the longest possible COD or COC contents
+        uint8_t buf[4 + 10 + 33] = {};
+        if (ioproxy()->pread(buf, sizeof(buf), pos) < 4
+            || (buf[0] == 0xff && buf[1] == 0x90))  // SOT ends the header
+            break;
+        if (buf[0] != 0xff
+            || std::find(std::begin(known), std::end(known), buf[1])
+                   == std::end(known)) {
+            pos += 2;
+            continue;
+        }
+        pos += 2 + (buf[2] << 8 | buf[3]);
+        const bool cod = buf[1] == 0x52;
+        const bool coc = buf[1] == 0x53;
+        if (!cod && !coc)
+            continue;
+        uint32_t comp = 0, scod = 4, sp = 9;
+        if (coc) {
+            bool wide = m_image->numcomps > 256;
+            comp      = wide ? (buf[4] << 8 | buf[5]) : buf[4];
+            scod      = wide ? 6 : 5;
+            sp        = scod + 1;
+        }
+        CodingStyle style;
+        style.levels = buf[sp];
+        style.xcb    = buf[sp + 1] + 2;
+        style.ycb    = buf[sp + 2] + 2;
+        if (style.levels > 32 || style.xcb > 10 || style.ycb > 10
+            || comp >= styles.size())
+            continue;
+        style.prec.fill(0xff);
+        if (buf[scod] & 1)
+            std::copy_n(buf + sp + 5, style.levels + 1, style.prec.begin());
+        if (cod) {
+            std::fill(styles.begin(), styles.end(), style);
+            found = true;
+        } else {
+            styles[comp] = style;
+        }
+    }
+    if (!found)
+        styles.clear();
+    return styles;
+}
+
+
+
+// Check that the tile, precinct, and codeblock layout in the main header is
+// plausible for the file size, since opj_decode() allocates bookkeeping for
+// all the precincts and codeblocks of a tile, however few bytes encode them.
+bool
+Jpeg2000Input::check_layout()
+{
+    const uint64_t filesize         = ioproxy()->size();
+    opj_codestream_info_v2_t* cinfo = opj_get_cstr_info(m_codec);
+    if (!cinfo)
+        return true;
+    const uint64_t ntiles = uint64_t(cinfo->tw) * uint64_t(cinfo->th);
+    const uint64_t tw     = std::min(cinfo->tdx, m_image->x1 - m_image->x0);
+    const uint64_t th     = std::min(cinfo->tdy, m_image->y1 - m_image->y0);
+    opj_destroy_cstr_info(&cinfo);
+
+    // Every tile needs at least one tile-part (a 14-byte SOT+SOD), and every
+    // precinct of each component and resolution at least a 1-byte packet.
+    uint64_t min_bytes = clamped_mult64(ntiles, 14);
+    // Only one tile is in memory at a time, so count codeblocks in the largest.
+    uint64_t nblocks = 0;
+
+    const std::vector<CodingStyle> styles = read_coding_styles();
+    for (size_t c = 0; c < styles.size(); ++c) {
+        const CodingStyle& style(styles[c]);
+        const uint64_t dx = std::max(m_image->comps[c].dx, 1u);
+        const uint64_t dy = std::max(m_image->comps[c].dy, 1u);
+        for (int r = 0; r <= style.levels; ++r) {
+            const int xpp = style.prec[r] & 15;
+            const int ypp = style.prec[r] >> 4;
+            // Resolution r of the image spans [ceil(x0 / s), ceil(x1 / s)),
+            // where s = downsampling * 2^(levels - r).
+            const uint64_t sx = dx << (style.levels - r);
+            const uint64_t sy = dy << (style.levels - r);
+            const uint64_t rw = ceil_div(m_image->x1, sx)
+                                - ceil_div(m_image->x0, sx);
+            const uint64_t rh = ceil_div(m_image->y1, sy)
+                                - ceil_div(m_image->y0, sy);
+            saturating_add(min_bytes,
+                           clamped_mult64(ceil_div(rw, uint64_t(1) << xpp),
+                                          ceil_div(rh, uint64_t(1) << ypp)));
+            // Resolutions r > 0 have 3 bands of half the size, whose
+            // codeblocks are capped at half a precinct.
+            const int half      = r > 0;
+            const int xcb       = std::min(style.xcb, std::max(xpp - half, 0));
+            const int ycb       = std::min(style.ycb, std::max(ypp - half, 0));
+            const uint64_t cols = straddle(ceil_div(tw, sx << half), xcb);
+            const uint64_t rows = straddle(ceil_div(th, sy << half), ycb);
+            saturating_add(nblocks, clamped_mult64(half ? 3 : 1,
+                                                   clamped_mult64(cols, rows)));
+        }
+    }
+    if (filesize && min_bytes > filesize) {
+        errorfmt(
+            "{} header's tile and precinct layout needs at least {} bytes, but the file is only {} bytes; probably a corrupt or malicious header",
+            format_name(), min_bytes, filesize);
+        return false;
+    }
+    // OpenJPEG's approximate bookkeeping allocation for each codeblock
+    constexpr uint64_t bytes_per_block = 400;
+    return check_compression_ratio(clamped_mult64(nblocks, bytes_per_block),
+                                   filesize);
 }
 
 
