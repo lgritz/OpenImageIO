@@ -57,9 +57,24 @@ def test_imagecache_after_rejection () :
     print ("")
 
 
+# YCbCr strips are decoded by libtiff's RGBA interface, a whole image at a
+# time. All strips of this file are past the end of the file, so the decode
+# fails, and must not leave a buffer that later reads take for good pixels.
+def test_scanline_after_rgba_failure () :
+    print ("Testing scanline reads after a failed RGBA decode:")
+    input = oiio.ImageInput.open ("src/rgba-strips-past-eof.tif")
+    for y in range(2) :
+        pixels = input.read_scanline (y, 0, oiio.UINT8)
+        print ("  scanline", y, "rejected:", pixels is None)
+        input.geterror()
+    input.close()
+    print ("")
+
+
 try:
     test_seek_back_after_rejection()
     test_imagecache_after_rejection()
+    test_scanline_after_rgba_failure()
     print ("Done.")
 except Exception as detail:
     print ("Unknown exception:", detail)

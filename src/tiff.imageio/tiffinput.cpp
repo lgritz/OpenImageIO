@@ -620,6 +620,18 @@ private:
         }
     }
 
+    // Is this strip or tile present in the file? For one missing from the
+    // offset table, libtiff gives offset 0 but may still "read" it, returning
+    // the file header as pixels.
+    bool check_strile_offset(uint32_t strile)
+    {
+        if (TIFFGetStrileOffset(m_tif, strile) != 0)
+            return true;
+        errorfmt("Missing data for {} {}", m_spec.tile_width ? "tile" : "strip",
+                 strile);
+        return false;
+    }
+
     int tile_index(int x, int y, int z)
     {
         int xtile   = (x - m_spec.x) / m_spec.tile_width;
@@ -2014,12 +2026,16 @@ TIFFInput::read_native_scanline_locked(int subimage, int miplevel, int y,
         // libtiff has no way to read just one scanline as RGBA. So we
         // buffer the whole image.
         if (!m_rgbadata.size()) {  // first time through: allocate & read
+            for (uint32_t s = 0, n = TIFFNumberOfStrips(m_tif); s < n; ++s)
+                if (!check_strile_offset(s))
+                    return false;
             m_rgbadata.resize(m_spec.image_pixels());
             bool ok = TIFFReadRGBAImageOriented(m_tif, m_spec.width,
                                                 m_spec.height,
                                                 m_rgbadata.data(),
                                                 ORIENTATION_TOPLEFT, 0);
             if (!ok) {
+                m_rgbadata.clear();  // don't let later reads use it
                 std::string err = oiio_tiff_last_error();
                 errorfmt("Unknown error trying to read TIFF as RGBA ({})",
                          err.size() ? err.c_str() : "unknown error");
@@ -2042,6 +2058,9 @@ TIFFInput::read_native_scanline_locked(int subimage, int miplevel, int y,
 
     // How many color planes to read
     int planes = m_separate ? m_inputchannels : 1;
+    for (int c = 0; c < planes; ++c)
+        if (!check_strile_offset(TIFFComputeStrip(m_tif, y, c)))
+            return false;
 
     // For compression modes that don't support random access to scanlines
     // (which I *think* is only LZW), we need to emulate random access by
@@ -2390,6 +2409,8 @@ TIFFInput::read_native_scanlines(int subimage, int miplevel, int ybegin,
             for (int c = 0; c < planes; ++c) {
                 tstrip_t stripnum = ((y - m_spec.y) / m_rowsperstrip)
                                     + c * strips_in_file;
+                if (!check_strile_offset(stripnum))
+                    return false;
                 tsize_t csize = TIFFReadEncodedStrip(m_tif, stripnum,
                                                      (char*)data.data()
                                                          + c * mystrip_bytes,
@@ -2453,6 +2474,10 @@ TIFFInput::read_native_tile_locked(int subimage, int miplevel, int x, int y,
 
     x -= m_spec.x;
     y -= m_spec.y;
+
+    for (int c = 0, planes = m_separate ? m_inputchannels : 1; c < planes; ++c)
+        if (!check_strile_offset(TIFFComputeTile(m_tif, x, y, z, c)))
+            return false;
 
     if (m_use_rgba_interface) {
         // We punted and used the RGBA image interface

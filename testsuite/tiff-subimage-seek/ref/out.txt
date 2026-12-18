@@ -11,4 +11,8 @@ Testing ImageCache read after a rejected subimage:
   get_pixels ok: True
   get_pixels value: 17 (expected 17)
 
+Testing scanline reads after a failed RGBA decode:
+  scanline 0 rejected: True
+  scanline 1 rejected: True
+
 Done.
