@@ -963,8 +963,9 @@ TIFFInput::seek_subimage(int subimage, int miplevel)
         TIFFOpenOptionsSetWarningHandlerExtR(openopts, my_warning_handler,
                                              this);
         // Bound libtiff's own allocations by limits:imagesize_MB (0 = none).
+        int limit_MB      = OIIO::get_int_attribute("limits:imagesize_MB");
         tmsize_t memlimit = tmsize_t(
-            std::min(int64_t(std::max(pvt::limit_imagesize_MB, 0)) << 20,
+            std::min(int64_t(std::max(limit_MB, 0)) << 20,
                      int64_t(std::numeric_limits<tmsize_t>::max())));
         TIFFOpenOptionsSetMaxSingleMemAlloc(openopts, memlimit);
 #    if OIIO_TIFFLIB_VERSION >= 40601
