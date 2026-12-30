@@ -917,7 +917,10 @@ OpenEXRCoreInput::PartInfo::parse_header(OpenEXRCoreInput* in,
             spec.attribute("oiio:subimagename", partname);
     }
 
-    spec.attribute("oiio:subimages", in->m_nsubimages);
+    if (in->m_nsubimages > 1)
+        spec.attribute("oiio:subimages", in->m_nsubimages);
+    else  // don't trust one that came from the file's own metadata
+        spec.erase_attribute("oiio:subimages");
 
     // Try to figure out the color space for some unambiguous cases
     if (spec.get_int_attribute("acesImageContainerFlag") == 1) {

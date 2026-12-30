@@ -259,6 +259,8 @@ ICOInput::seek_subimage(int subimage, int miplevel)
         }
 
         m_spec.attribute("oiio:BitsPerSample", m_bpp / m_spec.nchannels);
+        if (m_ico.count > 1)
+            m_spec.attribute("oiio:subimages", int(m_ico.count));
 
         m_subimage = subimage;
         return true;
@@ -319,6 +321,8 @@ ICOInput::seek_subimage(int subimage, int miplevel)
     // add 1 bit for < 32bpp images due to the 1-bit alpha mask
     m_spec.attribute("oiio:BitsPerSample",
                      m_bpp / m_spec.nchannels + (m_bpp == 32 ? 0 : 1));
+    if (m_ico.count > 1)
+        m_spec.attribute("oiio:subimages", int(m_ico.count));
 
     /*std::cerr << "[ico] expected bytes: scanline " << m_spec.scanline_bytes()
               << ", image " << m_spec.image_bytes() << "\n";*/

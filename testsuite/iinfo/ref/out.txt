@@ -149,7 +149,6 @@ src/tiny-az.exr :     screenWindowWidth: 1
 src/tiny-az.exr :     Software: "OpenImageIO 2.5.0.0spi : oiiotool -pattern constant:color=0.25,0.5,0.75 4x4 3 --origin +2+2 --fullsize 20x20+1+1 -o tiny-az.exr"
 src/tiny-az.exr :     Exif:ImageHistory: "oiiotool -pattern constant:color=0.25,0.5,0.75 4x4 3 --origin +2+2 --fullsize 20x20+1+1 -o tiny-az.exr"
 src/tiny-az.exr :     oiio:RowsPerChunk: 16
-src/tiny-az.exr :     oiio:subimages: 1
 src/tiny-az.exr :     openexr:lineOrder: "increasingY"
 src/tiny-az.exr :     Stats Min: 0.250000 0.500000 0.750000 (float)
     Stats Max: 0.250000 0.500000 0.750000 (float)
@@ -177,7 +176,6 @@ src/tiny-az.exr      :    4 x    4, 3 channel, float openexr
     Software: "OpenImageIO 2.5.0.0spi : oiiotool -pattern constant:color=0.25,0.5,0.75 4x4 3 --origin +2+2 --fullsize 20x20+1+1 -o tiny-az.exr"
     Exif:ImageHistory: "oiiotool -pattern constant:color=0.25,0.5,0.75 4x4 3 --origin +2+2 --fullsize 20x20+1+1 -o tiny-az.exr"
     oiio:RowsPerChunk: 16
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     Pixel (2, 2): 0.250000000 0.500000000 0.750000000
     Pixel (3, 2): 0.250000000 0.500000000 0.750000000
@@ -216,7 +214,6 @@ src/tinydeep.exr :    4 x    4, 2 channel, deep float openexr
     Software: "OpenImageIO 2.5.0.0spi : oiiotool -pattern constant:color=1e38,0 4x4 2 --chnames Z,A --point:color=10.0,1.0 2,2 --deepen -o tinydeep.exr"
     version: 1
     Exif:ImageHistory: "oiiotool -pattern constant:color=1e38,0 4x4 2 --chnames Z,A --point:color=10.0,1.0 2,2 --deepen -o tinydeep.exr"
-    oiio:subimages: 1
     openexr:chunkCount: 4
     openexr:lineOrder: "increasingY"
     Stats Min: 1.000000 10.000000 (float)
@@ -251,7 +248,6 @@ src/tinydeep.exr     :    4 x    4, 2 channel, deep float openexr
     Software: "OpenImageIO 2.5.0.0spi : oiiotool -pattern constant:color=1e38,0 4x4 2 --chnames Z,A --point:color=10.0,1.0 2,2 --deepen -o tinydeep.exr"
     version: 1
     Exif:ImageHistory: "oiiotool -pattern constant:color=1e38,0 4x4 2 --chnames Z,A --point:color=10.0,1.0 2,2 --deepen -o tinydeep.exr"
-    oiio:subimages: 1
     openexr:chunkCount: 4
     openexr:lineOrder: "increasingY"
     Pixel (0, 0): 0 samples 
@@ -365,6 +361,7 @@ src/subimage.tif :    2 x    2, 3 channel, uint8 tiff
     Software: "OpenImageIO 2.5.0.0spi : oiiotool -pattern constant:color=0.25,0.5,0.75 2x2 3 -dup -dup --siappendall -d uint8 -o subimage.tif"
     oiio:BitsPerSample: 8
     oiio:RowsPerChunk: 2
+    oiio:subimages: 3
     tiff:Compression: 8
     tiff:PhotometricInterpretation: 2
     tiff:PlanarConfiguration: 1
@@ -389,6 +386,7 @@ src/subimage.tif :    2 x    2, 3 channel, uint8 tiff
     Software: "OpenImageIO 2.5.0.0spi : oiiotool -pattern constant:color=0.25,0.5,0.75 2x2 3 -dup -dup --siappendall -d uint8 -o subimage.tif"
     oiio:BitsPerSample: 8
     oiio:RowsPerChunk: 2
+    oiio:subimages: 3
     tiff:Compression: 8
     tiff:PhotometricInterpretation: 2
     tiff:PlanarConfiguration: 1
@@ -413,6 +411,7 @@ src/subimage.tif :    2 x    2, 3 channel, uint8 tiff
     Software: "OpenImageIO 2.5.0.0spi : oiiotool -pattern constant:color=0.25,0.5,0.75 2x2 3 -dup -dup --siappendall -d uint8 -o subimage.tif"
     oiio:BitsPerSample: 8
     oiio:RowsPerChunk: 2
+    oiio:subimages: 3
     tiff:Compression: 8
     tiff:PhotometricInterpretation: 2
     tiff:PlanarConfiguration: 1

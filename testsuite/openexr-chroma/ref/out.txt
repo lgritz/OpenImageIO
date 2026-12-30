@@ -8,7 +8,6 @@ Reading ../openexr-images/Chromaticities/Rec709.exr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
 Comparing "../openexr-images/Chromaticities/Rec709.exr" and "Rec709.exr"
 PASS
@@ -23,7 +22,6 @@ Reading ../openexr-images/Chromaticities/XYZ.exr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
 Comparing "../openexr-images/Chromaticities/XYZ.exr" and "XYZ.exr"
 PASS
@@ -40,7 +38,6 @@ Reading ../openexr-images/LuminanceChroma/Garden.exr
     thumbnail_height: 56
     thumbnail_nchannels: 4
     thumbnail_width: 100
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
 Comparing "../openexr-images/LuminanceChroma/Garden.exr" and "Garden.exr"
 PASS

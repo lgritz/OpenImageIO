@@ -836,8 +836,10 @@ ImageCacheFile::open(ImageCachePerThreadInfo* thread_info)
     m_subimages.clear();
     // Try to preallocate if the number of subimages is known beforehand
     int nsubimages = nativespec.get_int_attribute("oiio:subimages", 0);
-    if (nsubimages > 0)
-        m_subimages.reserve(nsubimages);
+    if (nsubimages > 0) {
+        // The count comes from the file, so don't let it size a huge block.
+        m_subimages.reserve(std::min(nsubimages, 1024));
+    }
     // reset subimage counter to zero
     nsubimages = 0;
 

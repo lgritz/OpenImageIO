@@ -447,7 +447,8 @@ PtexInput::seek_subimage(int subimage, int miplevel)
             pmeta->release();
         }
 
-        m_spec.attribute("oiio:subimages", m_numFaces);
+        if (m_numFaces > 1)
+            m_spec.attribute("oiio:subimages", m_numFaces);
     }
 
     // Add the number of miplevels as an attribute for the first miplevel.

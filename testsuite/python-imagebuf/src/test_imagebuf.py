@@ -233,6 +233,38 @@ def test_nmiplevels():
         print(" ", f, "nmiplevels:", buf.nmiplevels)
 
 
+def test_nsubimages():
+    print("\nTesting the number of subimages")
+    print("  default constructed:", oiio.ImageBuf().nsubimages)
+    print("  no file:", oiio.ImageBuf(oiio.ImageSpec(4, 4, 3, "uint8")).nsubimages)
+    buf = oiio.ImageBuf("nonexistent.tif")
+    print("  nonexistent file:", buf.nsubimages)
+    buf.geterror()  # clear pending error so destruction is quiet
+    for f in ["../common/bayer.png", "../common/grid-small.exr",
+              "../common/textures/grid.tx", "../common/tahoe-tiny.tif"]:
+        print(" ", f, "nsubimages:", oiio.ImageBuf(f, 0, 0).nsubimages)
+    spec = oiio.ImageSpec(16, 16, 4, "uint8")
+    pixels = numpy.zeros((16, 16, 4), dtype="uint8")
+    for ext in ["tif", "gif", "ico", "exr"]:
+        for n in (1, 3):
+            f = f"nsubimages{n}.{ext}"
+            out = oiio.ImageOutput.create(f)
+            out.open(f, (spec,) * n)
+            for s in range(n):
+                if s:
+                    out.open(f, spec, "AppendSubimage")
+                out.write_image(pixels)
+            out.close()
+            print(" ", f, "nsubimages:",
+                  [oiio.ImageBuf(f, s, 0).nsubimages for s in range(n)])
+    # A GIF whose last frame is cut off
+    with open("nsubimages3.gif", "rb") as f:
+        data = f.read()
+    with open("truncated.gif", "wb") as f:
+        f.write(data[:-3])
+    print("  truncated.gif nsubimages:", oiio.ImageBuf("truncated.gif", 0, 0).nsubimages)
+
+
 # Test that get_pixels rejects an UNKNOWN format with a ValueError.
 def test_get_pixels_unknown():
     print("\nTesting get_pixels with UNKNOWN format")
@@ -454,6 +486,7 @@ try:
     test_repr_png ()
     test_outofrange_subimage_miplevel ()
     test_nmiplevels()
+    test_nsubimages()
     test_get_pixels_unknown()
     test_pickle()
 

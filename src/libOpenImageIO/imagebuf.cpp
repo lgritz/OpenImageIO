@@ -1297,8 +1297,14 @@ ImageBufImpl::init_spec(string_view filename, int subimage, int miplevel,
             atomic_fetch_add(OIIO::pvt::IB_total_open_time, float(timer()));
             return false;
         }
-        m_spec       = input->spec(subimage, miplevel);
-        m_nativespec = m_spec;
+        // Get the count from the spec as opened: some readers only report it
+        // for the first subimage. Readers omit it if there's just one.
+        int nsubimages = input->supports("multiimage")
+                             ? input->spec().get_int_attribute("oiio:subimages",
+                                                               1)
+                             : 1;
+        m_spec         = input->spec(subimage, miplevel);
+        m_nativespec   = m_spec;
         if (input->has_error()) {
             errorfmt("Error reading: {}", input->geterror());
             atomic_fetch_add(OIIO::pvt::IB_total_open_time, float(timer()));
@@ -1319,9 +1325,7 @@ ImageBufImpl::init_spec(string_view filename, int subimage, int miplevel,
         m_blackpixel.resize(
             round_to_multiple(m_spec.pixel_bytes(), OIIO_SIMD_MAX_SIZE_BYTES));
         // ^^^ NB make it big enough for SIMD
-        m_nsubimages = input->supports("multiimage")
-                           ? m_spec.get_int_attribute("oiio:subimages")
-                           : 1;
+        m_nsubimages = nsubimages;
 
         // Go ahead and read any thumbnail that exists. Is that bad?
         if (m_spec["thumbnail_width"].get<int>()
@@ -2132,7 +2136,11 @@ ImageBuf::subimage() const
 int
 ImageBuf::nsubimages() const
 {
-    m_impl->validate_spec();
+    // Same conventions as nmiplevels().
+    if (!m_impl->validate_spec())
+        return m_impl->m_name.empty() ? 1 : 0;
+    if (m_impl->m_name.empty() || m_impl->m_fileformat.empty())
+        return 1;
     return m_impl->m_nsubimages;
 }
 

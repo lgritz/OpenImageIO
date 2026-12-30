@@ -197,6 +197,7 @@ private:
     int m_subimage;           ///< What subimage do we think we're on?
     int m_miplevel;           ///< Which mip level do we think we're on?
     int m_actual_subimage;    ///< Actual subimage we're on
+    int m_ndirectories;       ///< Directories in the file, 0 if not counted
     int m_next_scanline;      ///< Next scanline we'll read, relative to ymin
     bool m_no_random_access;  ///< Should we avoid random access?
     bool m_emulate_mipmap;    ///< Should we emulate mip with subimage?
@@ -227,6 +228,7 @@ private:
         m_subimage                = -1;
         m_miplevel                = -1;
         m_actual_subimage         = -1;
+        m_ndirectories            = 0;
         m_emulate_mipmap          = false;
         m_keep_unassociated_alpha = false;
         m_raw_color               = false;
@@ -912,6 +914,7 @@ TIFFInput::open(const std::string& name, ImageSpec& newspec)
     m_subimage        = -1;
     m_miplevel        = -1;
     m_actual_subimage = -1;
+    m_ndirectories    = 0;
 
     bool ok = seek_subimage(0, 0);
     newspec = spec();
@@ -1510,15 +1513,19 @@ TIFFInput::readspec(bool read_meta)
             name = "z";
     }
 
-    // Set miplevels attribute in MIP emulation case (m_emulate_mipmap = true).
-    if (m_emulate_mipmap) {
+    // Count the directories just once per file, because libtiff walks the
+    // whole chain every time it's asked.
+    if (!m_ndirectories) {
         // libtiff's TIFFNumberOfDirectories() returns tdir_t (uint32_t after
         // libtiff v4.5.0, uint16_t before it), but the int cast seems safe for
         // any realistic directory count here.
-        int nmiplevels = (int)TIFFNumberOfDirectories(m_tif);
-        if (nmiplevels > 1)
-            m_spec.attribute("oiio:miplevels", nmiplevels);
+        bool only_one  = m_actual_subimage == 0 && TIFFLastDirectory(m_tif);
+        m_ndirectories = only_one ? 1 : (int)TIFFNumberOfDirectories(m_tif);
     }
+    // The directories are MIP levels if we're emulating MIP-mapping.
+    if (m_ndirectories > 1)
+        m_spec.attribute(m_emulate_mipmap ? "oiio:miplevels" : "oiio:subimages",
+                         m_ndirectories);
 
     /// read color profile
     unsigned int icc_datasize = 0;

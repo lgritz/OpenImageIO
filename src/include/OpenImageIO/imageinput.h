@@ -193,6 +193,10 @@ public:
     ///       Does this format support multiple subimages within a file?
     ///       (Note: this doesn't necessarily mean that the particular
     ///       file this ImageInput is reading has multiple subimages.)
+    ///       A reader that supports this should set the "oiio:subimages"
+    ///       attribute in the spec of the first subimage if the file has
+    ///       more than one. If it is not set, ImageBuf assumes that there
+    ///       is only one.
     ///
     ///  - `"mipmap"` :
     ///       Does this format support multiple resolutions for an

@@ -41,6 +41,82 @@
 
 OIIO_PLUGIN_NAMESPACE_BEGIN
 
+// Count the images in a GIF by hopping over its length-prefixed data blocks,
+// without decoding any pixels. Uses only pread, so it doesn't disturb the
+// position of a decoder reading from the same proxy.
+class GifFrameCounter {
+public:
+    GifFrameCounter(Filesystem::IOProxy* io) : m_io(io), m_buf(1 << 16) {}
+
+    // Images that are cut off by the end of the file are not counted.
+    int count()
+    {
+        skip(10);  // signature, version, canvas width & height
+        int flags = get();
+        skip(2);  // background color, aspect ratio
+        skip_colormap(flags);
+        int n = 0;
+        while (n < std::numeric_limits<int>::max()) {
+            int record = get();
+            if (record == EXTENSION_RECORD) {
+                skip(1);  // extension type
+            } else if (record == IMAGE_RECORD) {
+                skip(8);  // position and size
+                skip_colormap(get());
+                skip(1);  // LZW minimum code size
+            } else {
+                break;  // terminator, end of file, or corruption
+            }
+            if (!skip_blocks())
+                break;
+            n += (record == IMAGE_RECORD);
+        }
+        return n;
+    }
+
+private:
+    static constexpr int EXTENSION_RECORD = 0x21;
+    static constexpr int IMAGE_RECORD     = 0x2c;
+
+    Filesystem::IOProxy* m_io;
+    std::vector<unsigned char> m_buf;
+    int64_t m_bufstart = 0;  // file offset of m_buf[0]
+    size_t m_bufsize   = 0;  // valid bytes in m_buf
+    size_t m_pos       = 0;  // next byte to read, relative to m_bufstart
+
+    // Return the next byte, or -1 at the end of the file.
+    int get()
+    {
+        if (m_pos >= m_bufsize) {
+            m_bufstart += m_pos;
+            m_pos     = 0;
+            m_bufsize = m_io->pread(m_buf.data(), m_buf.size(), m_bufstart);
+            if (!m_bufsize)
+                return -1;
+        }
+        return m_buf[m_pos++];
+    }
+
+    void skip(size_t n) { m_pos += n; }
+
+    void skip_colormap(int flags)
+    {
+        if (flags >= 0 && (flags & 0x80))
+            skip(size_t(3) << ((flags & 7) + 1));
+    }
+
+    // Skip a chain of data blocks, return false if it has no terminator.
+    bool skip_blocks()
+    {
+        int size;
+        while ((size = get()) > 0)
+            skip(size);
+        return size == 0;
+    }
+};
+
+
+
 class GIFInput final : public ImageInput {
 public:
     GIFInput() { init(); }
@@ -78,6 +154,8 @@ private:
     int m_stream_subimage;           ///< Subimage the giflib stream is next
                                      ///  positioned to read, or -1 if the
                                      ///  position is unknown.
+    int m_nsubimages;                ///< Subimages in the file, 0 if not
+                                     ///  counted yet.
     int m_disposal_method;           ///< Disposal method of current subimage.
                                      ///  Indicates what to do with canvas
                                      ///  before drawing the _next_ subimage.
@@ -162,6 +240,7 @@ GIFInput::init(void)
     m_gif_file        = nullptr;
     m_subimage        = -1;
     m_stream_subimage = -1;
+    m_nsubimages      = 0;
     ioproxy_clear();
 }
 
@@ -173,6 +252,7 @@ GIFInput::open(const std::string& name, ImageSpec& newspec)
     m_filename        = name;
     m_subimage        = -1;
     m_stream_subimage = -1;
+    m_nsubimages      = 0;
     m_canvas.clear();
 
     if (seek_subimage(0, 0)) {
@@ -484,6 +564,8 @@ GIFInput::seek_subimage(int subimage, int miplevel)
             return false;
         }
         m_stream_subimage = 0;
+        if (!m_nsubimages)
+            m_nsubimages = GifFrameCounter(ioproxy()).count();
     }
 
     // Reading forward through the stream from here invalidates the position
@@ -513,6 +595,9 @@ GIFInput::seek_subimage(int subimage, int miplevel)
         m_spec = ImageSpec();
         return false;
     }
+
+    if (m_nsubimages > 1)
+        m_spec.attribute("oiio:subimages", m_nsubimages);
 
     m_subimage        = subimage;
     m_stream_subimage = subimage + 1;

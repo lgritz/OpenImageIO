@@ -750,8 +750,10 @@ OpenVDBInput::open(const std::string& filename, ImageSpec& newspec)
     m_name       = filename;
     m_nsubimages = (int)m_layers.size();
 
-    for (auto& lr : m_layers)
-        lr.spec.attribute("oiio:subimages", m_nsubimages);
+    if (m_nsubimages > 1) {
+        for (auto& lr : m_layers)
+            lr.spec.attribute("oiio:subimages", m_nsubimages);
+    }
 
     bool ok = seek_subimage(0, 0);
     newspec = ImageInput::spec();

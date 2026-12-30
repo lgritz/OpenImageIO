@@ -90,6 +90,7 @@ Reading ../oiio-images/libtiffpic/dscf0013.tif
     oiio:BitsPerSample: 8
     oiio:ColorSpace: "srgb_rec709_scene"
     oiio:RowsPerChunk: 15
+    oiio:subimages: 2
     tiff:ColorSpace: "YCbCr"
     tiff:Compression: 1
     tiff:PhotometricInterpretation: 6
@@ -109,6 +110,7 @@ Reading ../oiio-images/libtiffpic/dscf0013.tif
     Exif:YCbCrSubsampling: 2, 1
     oiio:BitsPerSample: 8
     oiio:RowsPerChunk: 120
+    oiio:subimages: 2
     tiff:ColorSpace: "YCbCr"
     tiff:Compression: 1
     tiff:PhotometricInterpretation: 6

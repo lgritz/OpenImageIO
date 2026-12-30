@@ -8,7 +8,6 @@ Reading ../openexr-images/Chromaticities/Rec709_YC.exr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:luminancechroma: 1
 Comparing "../openexr-images/Chromaticities/Rec709_YC.exr" and "Rec709_YC.exr"
@@ -24,7 +23,6 @@ Reading ../openexr-images/Chromaticities/XYZ_YC.exr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:luminancechroma: 1
 Comparing "../openexr-images/Chromaticities/XYZ_YC.exr" and "XYZ_YC.exr"
@@ -40,7 +38,6 @@ Reading ../openexr-images/LuminanceChroma/CrissyField.exr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:luminancechroma: 1
 Comparing "../openexr-images/LuminanceChroma/CrissyField.exr" and "CrissyField.exr"
@@ -55,7 +52,6 @@ Reading ../openexr-images/LuminanceChroma/Flowers.exr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:luminancechroma: 1
 Comparing "../openexr-images/LuminanceChroma/Flowers.exr" and "Flowers.exr"
@@ -73,7 +69,6 @@ Reading ../openexr-images/LuminanceChroma/MtTamNorth.exr
     thumbnail_nchannels: 4
     thumbnail_width: 100
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:luminancechroma: 1
 Comparing "../openexr-images/LuminanceChroma/MtTamNorth.exr" and "MtTamNorth.exr"
@@ -91,7 +86,6 @@ Reading ../openexr-images/LuminanceChroma/StarField.exr
     thumbnail_nchannels: 4
     thumbnail_width: 80
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:luminancechroma: 1
 Comparing "../openexr-images/LuminanceChroma/StarField.exr" and "StarField.exr"

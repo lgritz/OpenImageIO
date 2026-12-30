@@ -285,6 +285,8 @@ DICOMInput::seek_subimage(int subimage, int miplevel)
     }
 
     read_metadata();
+    if (m_framecount > 1)
+        m_spec.attribute("oiio:subimages", m_framecount);
 
     m_subimage = subimage;
     return true;

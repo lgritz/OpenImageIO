@@ -16,7 +16,6 @@ Reading ../openexr-images/MultiResolution/Bonita.exr
     thumbnail_width: 100
     wrapmodes: "clamp,clamp"
     oiio:miplevels: 10
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
 Comparing "../openexr-images/MultiResolution/Bonita.exr" and "Bonita.exr"
@@ -36,7 +35,6 @@ Reading ../openexr-images/MultiResolution/ColorCodedLevels.exr
     textureformat: "Plain Texture"
     wrapmodes: "periodic,periodic"
     oiio:miplevels: 10
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
 Comparing "../openexr-images/MultiResolution/ColorCodedLevels.exr" and "ColorCodedLevels.exr"
@@ -57,7 +55,6 @@ Reading ../openexr-images/MultiResolution/KernerEnvCube.exr
     textureformat: "CubeFace Environment"
     oiio:miplevels: 11
     oiio:sampleborder: 1
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
 Comparing "../openexr-images/MultiResolution/KernerEnvCube.exr" and "KernerEnvCube.exr"
@@ -76,7 +73,6 @@ Reading ../openexr-images/MultiResolution/KernerEnvLatLong.exr
     textureformat: "LatLong Environment"
     oiio:miplevels: 11
     oiio:sampleborder: 1
-    oiio:subimages: 1
     oiio:updirection: "y"
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
@@ -96,7 +92,6 @@ Reading ../openexr-images/MultiResolution/MirrorPattern.exr
     textureformat: "Plain Texture"
     wrapmodes: "mirror,mirror"
     oiio:miplevels: 10
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
 Comparing "../openexr-images/MultiResolution/MirrorPattern.exr" and "MirrorPattern.exr"
@@ -117,7 +112,6 @@ Reading ../openexr-images/MultiResolution/OrientationCube.exr
     textureformat: "CubeFace Environment"
     oiio:miplevels: 12
     oiio:sampleborder: 1
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
 Comparing "../openexr-images/MultiResolution/OrientationCube.exr" and "OrientationCube.exr"
@@ -136,7 +130,6 @@ Reading ../openexr-images/MultiResolution/OrientationLatLong.exr
     textureformat: "LatLong Environment"
     oiio:miplevels: 11
     oiio:sampleborder: 1
-    oiio:subimages: 1
     oiio:updirection: "y"
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
@@ -156,7 +149,6 @@ Reading ../openexr-images/MultiResolution/PeriodicPattern.exr
     textureformat: "Plain Texture"
     wrapmodes: "periodic,periodic"
     oiio:miplevels: 10
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
 Comparing "../openexr-images/MultiResolution/PeriodicPattern.exr" and "PeriodicPattern.exr"
@@ -180,7 +172,6 @@ Reading ../openexr-images/MultiResolution/StageEnvCube.exr
     thumbnail_width: 30
     oiio:miplevels: 11
     oiio:sampleborder: 1
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
 Comparing "../openexr-images/MultiResolution/StageEnvCube.exr" and "StageEnvCube.exr"
@@ -202,7 +193,6 @@ Reading ../openexr-images/MultiResolution/StageEnvLatLong.exr
     thumbnail_width: 100
     oiio:miplevels: 11
     oiio:sampleborder: 1
-    oiio:subimages: 1
     oiio:updirection: "y"
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 1
@@ -224,7 +214,6 @@ Reading ../openexr-images/MultiResolution/WavyLinesCube.exr
     textureformat: "CubeFace Environment"
     oiio:miplevels: 11
     oiio:sampleborder: 1
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
 Comparing "../openexr-images/MultiResolution/WavyLinesCube.exr" and "WavyLinesCube.exr"
@@ -243,7 +232,6 @@ Reading ../openexr-images/MultiResolution/WavyLinesLatLong.exr
     textureformat: "LatLong Environment"
     oiio:miplevels: 11
     oiio:sampleborder: 1
-    oiio:subimages: 1
     oiio:updirection: "y"
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
@@ -259,7 +247,6 @@ Reading ../openexr-images/MultiResolution/WavyLinesSphere.exr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
 Comparing "../openexr-images/MultiResolution/WavyLinesSphere.exr" and "WavyLinesSphere.exr"
 PASS
@@ -277,7 +264,6 @@ Reading ../openexr-images/MultiView/Adjuster.exr
     XResolution: 100
     YResolution: 100
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
 Comparing "../openexr-images/MultiView/Adjuster.exr" and "Adjuster.exr"
 PASS
@@ -294,7 +280,6 @@ Reading ../openexr-images/MultiView/Balls.exr
     XResolution: 100
     YResolution: 100
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
 Comparing "../openexr-images/MultiView/Balls.exr" and "Balls.exr"
 PASS
@@ -315,7 +300,6 @@ Reading ../openexr-images/MultiView/Fog.exr
     XResolution: 100
     YResolution: 100
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
 Comparing "../openexr-images/MultiView/Fog.exr" and "Fog.exr"
 PASS
@@ -338,7 +322,6 @@ Reading ../openexr-images/MultiView/Impact.exr
     XResolution: 100
     YResolution: 100
     oiio:miplevels: 10
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     openexr:roundingmode: 0
 Comparing "../openexr-images/MultiView/Impact.exr" and "Impact.exr"
@@ -359,7 +342,6 @@ Reading ../openexr-images/MultiView/LosPadres.exr
     XResolution: 100
     YResolution: 100
     oiio:RowsPerChunk: 32
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
 Comparing "../openexr-images/MultiView/LosPadres.exr" and "LosPadres.exr"
 PASS

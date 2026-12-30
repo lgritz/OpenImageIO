@@ -245,6 +245,9 @@ OpenImageIO currently only supports reading DICOM files, not writing them.
    * - ``oiio:BitsPerSample``
      - int
      - Bits per sample.
+   * - ``oiio:subimages``
+     - int
+     - The number of frames (subimages), if more than one.
    * - ``dicom:*``
      - *any*
      - DICOM header information and metadata is currently all
@@ -288,7 +291,7 @@ options are supported:
        example by reading from memory rather than the file system.
    * - ``oiio:subimages``
      - int
-     - The number of "image elements" (subimages) in the file.
+     - The number of "image elements" (subimages), if more than one.
 
 ```
 
@@ -572,7 +575,7 @@ FITS standard), those values are used instead.
      - FITS "HIERARCH" (*)
    * - ``oiio:subimages``
      - int
-     - The number of subimages in the file.
+     - The number of subimages, if more than one.
    * - *other*
      -
      - all other FITS keywords will be added to the ImageSpec as arbitrary
@@ -619,6 +622,9 @@ despite its technical limitations.
    * - ``ImageDescription``
      - string
      - The GIF comment field.
+   * - ``oiio:subimages``
+     - int
+     - The number of frames (subimages), if more than one.
 ```
 
 **Configuration settings for GIF input**
@@ -894,6 +900,9 @@ Windows. ICO files use the file extension {file}`.ico`.
    * - ``ico:PNG``
      - int
      - if nonzero, will cause the ICO to be written out using PNG format.
+   * - ``oiio:subimages``
+     - int
+     - The number of subimages, if more than one.
 ```
 
 **Configuration settings for ICO input**
@@ -1510,7 +1519,7 @@ Some special attributes are used for movie files:
      - Nonzero value for movie files
    * - ``oiio:subimages``
      - int
-     - The number of frames (subimages) in the movie.
+     - The number of frames (subimages), if more than one.
    * - ``FramesPerSecond``
      - int[2] (rational)
      - Frames per second
@@ -1666,7 +1675,7 @@ The official OpenEXR site is <http://www.openexr.com/>.
        the thumbnail pixels are retrieved with `ImageInput::get_thumbnail()`.
    * - ``oiio:subimages``
      - int
-     - The number of "parts" (subimages) in the file.
+     - The number of "parts" (subimages), if more than one.
    * - ``oiio:miplevels``
      - int
      - The number of MIP levels of the part (subimage), only for MIP-mapped
@@ -1851,7 +1860,7 @@ report as tiled, using the leaf dimension size.
      - unique layer name
    * - ``oiio:subimages``
      - int
-     - The number of "layers" (subimages) in the file.
+     - The number of "layers" (subimages), if more than one.
    * - ``openvdb:indextoworld``
      - matrix of doubles
      - conversion of voxel index to world space coordinates.
@@ -3245,6 +3254,9 @@ aware of:
      - Nonzero if the data in the file had "unassociated" alpha (even if using
        the usual convention of returning associated alpha from the read
        methods).
+   * - ``oiio:subimages``
+     - int
+     - The number of subimages, if more than one.
 
 
 ```

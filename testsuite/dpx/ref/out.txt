@@ -36,7 +36,6 @@ Reading ../oiio-images/dpx/dpx_nuke_10bits_rgb.dpx
     dpx:XScannedSize: 0
     dpx:YScannedSize: 0
     oiio:BitsPerSample: 10
-    oiio:subimages: 1
     smpte:TimeCode: 00:00:00:00
 Comparing "../oiio-images/dpx/dpx_nuke_10bits_rgb.dpx" and "dpx_nuke_10bits_rgb.dpx"
 PASS
@@ -78,7 +77,6 @@ Reading ../oiio-images/dpx/dpx_nuke_16bits_rgba.dpx
     dpx:XScannedSize: 0
     dpx:YScannedSize: 0
     oiio:BitsPerSample: 10
-    oiio:subimages: 1
     smpte:TimeCode: 00:00:00:00
 Comparing "../oiio-images/dpx/dpx_nuke_16bits_rgba.dpx" and "dpx_nuke_16bits_rgba.dpx"
 PASS
@@ -155,7 +153,6 @@ grey.dpx             :  512 x  512, 1 channel, uint10 dpx
     dpx:Transfer: "Undefined"
     dpx:Version: "V2.0"
     oiio:BitsPerSample: 10
-    oiio:subimages: 1
 Comparing "grey.dpx" and "ref/grey.tif"
 PASS
 oiiotool ERROR: read : "src/crash-badusersize.dpx": Corrupt userbuf: 4160749568 bytes of user data at offset 2048 run past the 2054 byte file
@@ -231,7 +228,6 @@ eolpad.dpx           :   80 x   60, 3 channel, uint10 dpx
     dpx:Transfer: "Undefined"
     dpx:Version: "V2.0"
     oiio:BitsPerSample: 10
-    oiio:subimages: 1
 oiiotool ERROR: read : "src/bomb-46341.dpx": dpx header claims a 12288 MB image from a 21248 byte file; probably a corrupt or malicious header
 Full command line was:
 > oiiotool --info -v -a --no-metamatch DateTime|Software|OriginatingProgram|ImageHistory --hash src/bomb-46341.dpx
@@ -340,7 +336,6 @@ src/bad-strings.dpx  :    2 x    1, 3 channel, uint8 dpx
     dpx:Transfer: "Undefined"
     dpx:Version: "VVVVVVVV"
     oiio:BitsPerSample: 8
-    oiio:subimages: 1
 Reading src/bad-display-window.dpx
 src/bad-display-window.dpx :    4 x    4, 3 channel, uint8 dpx
     SHA-1: C17FD92682CA5B304AC71074B558DDA9E8EB4D66
@@ -357,7 +352,6 @@ src/bad-display-window.dpx :    4 x    4, 3 channel, uint8 dpx
     dpx:Transfer: "Undefined"
     dpx:Version: "V2.0"
     oiio:BitsPerSample: 8
-    oiio:subimages: 1
 oiiotool ERROR: read : "src/bad-display-window.dpx": DPX original size 2000000x16 exceeds 1048576; if valid, raise "limits:resolution"
 Full command line was:
 > oiiotool -oiioattrib imageinput:strict 1 -info src/bad-display-window.dpx
@@ -377,7 +371,6 @@ src/bad-display-window-2.dpx :    4 x    4, 3 channel, uint8 dpx
     dpx:Transfer: "Undefined"
     dpx:Version: "V2.0"
     oiio:BitsPerSample: 8
-    oiio:subimages: 1
 oiiotool ERROR: read : "src/bad-display-window-2.dpx": DPX original size 16x2147483648 exceeds 1048576; if valid, raise "limits:resolution"
 Full command line was:
 > oiiotool -oiioattrib imageinput:strict 1 -info src/bad-display-window-2.dpx

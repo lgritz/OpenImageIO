@@ -442,7 +442,8 @@ FitsInput::read_fits_header(void)
         m_spec.full_height = m_spec.height;
         m_spec.full_depth  = m_spec.depth;
 
-        m_spec.attribute("oiio:subimages", (int)m_subimages.size());
+        if (m_subimages.size() > 1)
+            m_spec.attribute("oiio:subimages", (int)m_subimages.size());
         assign_channel_names();
 
         // if (m_spec.width < 1 || m_spec.height < 1 || m_spec.depth < 1 ||

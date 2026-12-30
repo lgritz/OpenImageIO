@@ -35,6 +35,7 @@ Constructing from a bare numpy array:
 
  from 0-d array has_error: True
 Testing read of ../common/textures/grid.tx:
+subimage: 0  /  1
 miplevel: 0  /  11
 channels: 4
 name: ../common/textures/grid.tx
@@ -262,6 +263,24 @@ Testing the number of miplevels
   ../common/grid-small.exr nmiplevels: 1
   ../common/textures/grid.tx nmiplevels: 11
   ../common/tahoe-tiny.tif nmiplevels: 1
+
+Testing the number of subimages
+  default constructed: 1
+  no file: 1
+  nonexistent file: 0
+  ../common/bayer.png nsubimages: 1
+  ../common/grid-small.exr nsubimages: 1
+  ../common/textures/grid.tx nsubimages: 1
+  ../common/tahoe-tiny.tif nsubimages: 1
+  nsubimages1.tif nsubimages: [1]
+  nsubimages3.tif nsubimages: [3, 3, 3]
+  nsubimages1.gif nsubimages: [1]
+  nsubimages3.gif nsubimages: [3, 3, 3]
+  nsubimages1.ico nsubimages: [1]
+  nsubimages3.ico nsubimages: [3, 3, 3]
+  nsubimages1.exr nsubimages: [1]
+  nsubimages3.exr nsubimages: [3, 3, 3]
+  truncated.gif nsubimages: 2
 
 Testing get_pixels with UNKNOWN format
   get_pixels(UNKNOWN) rejected with ValueError

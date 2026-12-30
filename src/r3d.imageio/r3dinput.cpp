@@ -313,7 +313,8 @@ R3dInput::open(const std::string& name, ImageSpec& newspec)
 
     m_spec.attribute("FramesPerSecond", TypeFloat, &m_fps);
     m_spec.attribute("oiio:Movie", true);
-    m_spec.attribute("oiio:subimages", int(m_frames));
+    if (m_frames > 1)
+        m_spec.attribute("oiio:subimages", int(m_frames));
     m_spec.attribute("oiio:BitsPerSample", 16);
 
     newspec         = m_spec;

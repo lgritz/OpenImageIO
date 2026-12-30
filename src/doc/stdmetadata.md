@@ -166,12 +166,8 @@ OpenImageIO understands.
 ```{eval-rst}
 .. option:: "oiio:subimages" : int
 
-    If nonzero, the number of subimages in the file. Not all image file
-    formats can know this without reading the entire file, and in such
-    cases, this attribute will not be set or will be 0. If the value is
-    present and greater than zero, it can be trusted, but if not, nothing
-    should be inferred and you will have to repeatedly seek to subimages
-    to find out how many there are.
+    The number of subimages in the file, only present for files with more
+    than one subimage.
 ```
 
 ```{eval-rst}

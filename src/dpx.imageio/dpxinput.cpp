@@ -370,7 +370,9 @@ DPXInput::seek_subimage(int subimage, int miplevel)
     }
     m_spec.attribute("Orientation", orientation);
 
-    m_spec.attribute("oiio:subimages", (int)m_dpx.header.ImageElementCount());
+    if (m_dpx.header.ImageElementCount() > 1)
+        m_spec.attribute("oiio:subimages",
+                         (int)m_dpx.header.ImageElementCount());
 
     // image linearity
     switch (m_dpx.header.Transfer(subimage)) {

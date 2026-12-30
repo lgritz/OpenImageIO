@@ -10,7 +10,6 @@ src/bad.exr          :   64 x   64, 3 channel, half openexr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 16
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     Stats Min: 0.000000 0.000000 0.000000 (float)
     Stats Max: 1.000000 1.000000 1.000000 (float)
@@ -30,7 +29,6 @@ black.exr            :   64 x   64, 3 channel, half openexr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 16
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     Stats Min: 0.000000 0.000000 0.000000 (float)
     Stats Max: 1.000000 1.000000 1.000000 (float)
@@ -50,7 +48,6 @@ box3.exr             :   64 x   64, 3 channel, half openexr
     screenWindowCenter: 0, 0
     screenWindowWidth: 1
     oiio:RowsPerChunk: 16
-    oiio:subimages: 1
     openexr:lineOrder: "increasingY"
     Stats Min: 0.000000 0.000000 0.000000 (float)
     Stats Max: 1.000000 1.000000 1.000000 (float)
