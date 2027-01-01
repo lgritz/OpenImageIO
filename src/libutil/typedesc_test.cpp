@@ -109,6 +109,19 @@ test_templates()
     OIIO_CHECK_EQUAL(BaseTypeFromC<uint16_t>::value, TypeDesc::UINT16);
     OIIO_CHECK_EQUAL(BaseTypeFromC<const uint16_t>::value, TypeDesc::UINT16);
 
+    OIIO_CHECK_EQUAL(BaseTypeFromC<char>::value, TypeDesc::INT8);
+    OIIO_CHECK_EQUAL(BaseTypeFromC<const char>::value, TypeDesc::INT8);
+    OIIO_CHECK_EQUAL(BaseTypeFromC<int8_t>::value, TypeDesc::INT8);
+    OIIO_CHECK_EQUAL(BaseTypeFromC<const int8_t>::value, TypeDesc::INT8);
+    OIIO_CHECK_EQUAL(BaseTypeFromC_v<int8_t>, TypeDesc::INT8);
+    OIIO_CHECK_EQUAL(BaseTypeFromC_v<const int8_t>, TypeDesc::INT8);
+    OIIO_CHECK_EQUAL(BaseTypeFromC<unsigned char>::value, TypeDesc::UINT8);
+    OIIO_CHECK_EQUAL(BaseTypeFromC<uint8_t>::value, TypeDesc::UINT8);
+    OIIO_CHECK_EQUAL(TypeDescFromC<int8_t>::value(), TypeInt8);
+    OIIO_CHECK_EQUAL(TypeDescFromC<const int8_t>::value(), TypeInt8);
+    OIIO_CHECK_EQUAL(TypeDescFromC_v<const int8_t>, TypeInt8);
+    OIIO_CHECK_EQUAL(TypeDescFromC<char>::value(), TypeInt8);
+
     OIIO_CHECK_EQUAL(BaseTypeFromC<char*>::value, TypeDesc::STRING);
     OIIO_CHECK_EQUAL(BaseTypeFromC<const char*>::value, TypeDesc::STRING);
     OIIO_CHECK_EQUAL(BaseTypeFromC<ustring>::value, TypeDesc::STRING);
