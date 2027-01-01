@@ -6,6 +6,8 @@
 // Tests related to ImageInput and ImageOutput
 /////////////////////////////////////////////////////////////////////////
 
+#include <algorithm>
+#include <array>
 #include <iostream>
 
 #if defined(__linux__)
@@ -1312,6 +1314,308 @@ test_tiff_read_during_read(bool tiled)
 
 
 
+// An in-memory 32x16 8-bit gray TIFF whose pixel (x,y) is the low byte of
+// 1 + 32*y + x, stored as two 16x16 tiles or two 8-row strips, deflated with
+// a horizontal
+// predictor or uncompressed. A nonzero `depth` is written as the ImageDepth
+// and TileDepth, and makes the file a texture with two identical MIP levels.
+// `corrupt` breaks the checksum of the deflate streams.
+static std::vector<unsigned char>
+make_small_tiff(bool tiled, bool deflate, uint32_t depth = 0,
+                bool corrupt = false)
+{
+    using Bytes      = std::vector<unsigned char>;
+    const uint32_t W = 32, H = 16, BW = tiled ? 16 : 32, BH = tiled ? 16 : 8;
+    auto put = [](Bytes& b, uint32_t x, int nbytes) {
+        for (int i = 0; i < nbytes; ++i)
+            b.push_back((unsigned char)(x >> (8 * i)));
+    };
+    Bytes file = { 'I', 'I', 42, 0, 0, 0, 0, 0 };
+    uint32_t blob_offset[2], blob_size[2];
+    for (uint32_t k = 0; k < 2; ++k) {
+        uint32_t x0 = tiled ? k * BW : 0, y0 = tiled ? 0 : k * BH;
+        Bytes block;
+        for (uint32_t y = 0; y < BH; ++y)
+            for (uint32_t x = 0; x < BW; ++x)
+                block.push_back((
+                    unsigned char)((deflate && x) ? 1
+                                                  : 1 + W * (y0 + y) + x0 + x));
+        blob_offset[k] = uint32_t(file.size());
+        if (deflate) {
+            put(file, 0x0178, 2);  // zlib header
+            put(file, 1, 1);       // one stored block
+            put(file, uint32_t(block.size()), 2);
+            put(file, ~uint32_t(block.size()), 2);
+        }
+        file.insert(file.end(), block.begin(), block.end());
+        if (deflate) {
+            uint32_t a = 1, b = 0;
+            for (unsigned char c : block) {
+                a = (a + c) % 65521;
+                b = (b + a) % 65521;
+            }
+            if (corrupt)
+                ++a;
+            for (uint32_t v : { b >> 8, b, a >> 8, a })  // big endian adler32
+                put(file, v & 0xff, 1);
+        }
+        blob_size[k] = uint32_t(file.size()) - blob_offset[k];
+    }
+    file.resize((file.size() + 1) & ~size_t(1));
+    uint32_t offsets = uint32_t(file.size());
+    for (uint32_t v : blob_offset)
+        put(file, v, 4);
+    uint32_t sizes = uint32_t(file.size());
+    for (uint32_t v : blob_size)
+        put(file, v, 4);
+    uint32_t texformat     = uint32_t(file.size());
+    const char texname[14] = "Plain Texture";
+    file.insert(file.end(), texname, texname + sizeof(texname));
+    const uint32_t ASCII = 2, SHORT = 3, LONG = 4;
+    std::vector<std::array<uint32_t, 4>> tags = {
+        { 256, LONG, 1, W },                        // ImageWidth
+        { 257, LONG, 1, H },                        // ImageLength
+        { 258, SHORT, 1, 8 },                       // BitsPerSample
+        { 259, SHORT, 1, deflate ? 8u : 1u },       // Compression
+        { 262, SHORT, 1, 1 },                       // Photometric: MinIsBlack
+        { 277, SHORT, 1, 1 },                       // SamplesPerPixel
+        { 284, SHORT, 1, 1 },                       // PlanarConfig: contig
+        { tiled ? 324u : 273u, LONG, 2, offsets },  // Tile/StripOffsets
+        { tiled ? 325u : 279u, LONG, 2, sizes },    // Tile/StripByteCounts
+    };
+    if (tiled) {
+        tags.push_back({ 322, LONG, 1, BW });  // TileWidth
+        tags.push_back({ 323, LONG, 1, BH });  // TileLength
+    } else {
+        tags.push_back({ 278, LONG, 1, BH });  // RowsPerStrip
+    }
+    if (deflate)
+        tags.push_back({ 317, SHORT, 1, 2 });  // Predictor: horizontal
+    if (depth) {
+        tags.push_back({ 32997, LONG, 1, depth });  // ImageDepth
+        if (tiled)
+            tags.push_back({ 32998, LONG, 1, depth });  // TileDepth
+        tags.push_back({ 33302, ASCII, uint32_t(sizeof(texname)),
+                         texformat });  // PixarTextureFormat
+    }
+    std::sort(tags.begin(), tags.end());
+    size_t link = 4;  // where to store the offset of the next IFD
+    for (int i = 0, n = depth ? 2 : 1; i < n; ++i) {
+        uint32_t ifd = uint32_t(file.size());
+        for (int j = 0; j < 4; ++j)
+            file[link + j] = (unsigned char)(ifd >> (8 * j));
+        put(file, uint32_t(tags.size()), 2);
+        for (auto& t : tags) {
+            put(file, t[0], 2);
+            put(file, t[1], 2);
+            put(file, t[2], 4);
+            put(file, t[3], 4);
+        }
+        link = file.size();
+        put(file, 0, 4);
+    }
+    return file;
+}
+
+
+
+// A TIFF tile holds one z slice of pixels whatever its TileDepth, and only
+// the first slice of a volume is read. Such a file must read as a 2D image
+// with tiles of depth 1, including when a MIP level is revisited.
+static void
+test_tiff_tile_depth()
+{
+    if (onlyformat.size() && onlyformat != "tiff")
+        return;
+    print("Testing TIFF read of tiles with depth\n");
+    int threads = OIIO::get_int_attribute("threads");
+    OIIO::attribute("threads", 4);
+    for (bool deflate : { false, true }) {
+        std::vector<unsigned char> file = make_small_tiff(true, deflate, 2);
+        Filesystem::IOMemReader inproxy(file);
+        auto in = ImageInput::open("mem.tif", nullptr, &inproxy);
+        OIIO_CHECK_ASSERT(in);
+        if (!in)
+            continue;
+        in->threads(0);
+        OIIO_CHECK_EQUAL(in->spec().depth, 1);
+        OIIO_CHECK_EQUAL(in->spec().tile_depth, 1);
+        OIIO_CHECK_ASSERT(in->seek_subimage(0, 1) && in->seek_subimage(0, 0));
+        ImageSpec spec = in->spec();
+        OIIO_CHECK_EQUAL(spec.depth, 1);
+        OIIO_CHECK_EQUAL(spec.tile_depth, 1);
+        std::vector<unsigned char> buf(spec.image_bytes(), 0xab);
+        OIIO_CHECK_ASSERT(in->read_native_tiles(0, 0, 0, spec.width, 0,
+                                                spec.height, 0, 1, buf.data()));
+        bool match = true;
+        for (size_t i = 0; i < buf.size(); ++i)
+            match &= buf[i] == (unsigned char)(1 + i);
+        OIIO_CHECK_ASSERT(match);
+        std::vector<unsigned char> tile(spec.tile_bytes(), 0xab);
+        OIIO_CHECK_ASSERT(in->read_native_tile(0, 0, 16, 0, 0, tile.data()));
+        match = true;
+        for (size_t i = 0; i < tile.size(); ++i)
+            match &= tile[i]
+                     == (unsigned char)(1 + 32 * (i / 16) + 16 + i % 16);
+        OIIO_CHECK_ASSERT(match);
+    }
+    OIIO::attribute("threads", threads);
+}
+
+
+
+// A tile that extends past the image edge is stored whole. The part outside
+// the image must be zero, not whatever was in memory.
+static void
+test_tiff_edge_tile_padding()
+{
+    if (onlyformat.size() && onlyformat != "tiff")
+        return;
+    print("Testing TIFF edge tile padding\n");
+    const int ts = 64, maxres = 80;
+    const std::vector<unsigned char> pixels(maxres * ts, 200);
+    const std::vector<float> fpixels(maxres * ts, 200.0f / 255.0f);
+    int threads = OIIO::get_int_attribute("threads");
+    OIIO::attribute("threads", 4);
+    for (string_view compression : { "zip", "none" }) {
+        for (int i = 0; i < 4; ++i) {
+            // Two tiles, the second one partial in x or in y
+            const int width       = (i & 1) ? maxres : ts;
+            const int height      = (i & 1) ? ts : maxres;
+            const bool from_float = (i & 2);
+            std::vector<unsigned char> file;
+            {
+                Filesystem::IOVecOutput outproxy(file);
+                ImageSpec spec(width, height, 1, TypeUInt8);
+                spec.tile_width = spec.tile_height = ts;
+                spec.attribute("compression", compression);
+                auto out = ImageOutput::create("tiff", &outproxy);
+                OIIO_CHECK_ASSERT(out && out->open("mem.tif", spec));
+                if (!out)
+                    continue;
+                OIIO_CHECK_ASSERT(
+                    out->write_tiles(0, width, 0, height, 0, 1,
+                                     from_float ? TypeFloat : TypeUInt8,
+                                     from_float ? (const void*)fpixels.data()
+                                                : (const void*)pixels.data()));
+                OIIO_CHECK_ASSERT(out->close());
+            }
+            Filesystem::IOMemReader inproxy(file);
+            auto in = ImageInput::open("mem.tif", nullptr, &inproxy);
+            OIIO_CHECK_ASSERT(in);
+            if (!in)
+                continue;
+            bool match = true;
+            std::vector<unsigned char> tile(ts * ts);
+            for (int ty = 0; ty < height; ty += ts) {
+                for (int tx = 0; tx < width; tx += ts) {
+                    OIIO_CHECK_ASSERT(
+                        in->read_native_tile(0, 0, tx, ty, 0, tile.data()));
+                    for (int y = 0; y < ts; ++y)
+                        for (int x = 0; x < ts; ++x) {
+                            bool inside = tx + x < width && ty + y < height;
+                            match &= tile[y * ts + x] == (inside ? 200 : 0);
+                        }
+                }
+            }
+            OIIO_CHECK_ASSERT(match);
+        }
+    }
+    OIIO::attribute("threads", threads);
+}
+
+
+
+// Write uint8 `pixels`, passed to the writer as `format`, to an in-memory
+// TIFF and say whether the file reads back with the same pixels.
+static bool
+tiff_roundtrip(const ImageSpec& spec, TypeDesc format,
+               const std::vector<unsigned char>& pixels)
+{
+    std::vector<unsigned char> file;
+    {
+        Filesystem::IOVecOutput outproxy(file);
+        auto out = ImageOutput::create("tiff", &outproxy);
+        if (!out || !out->open("mem.tif", spec)
+            || !out->write_image(format, pixels.data()) || !out->close())
+            return false;
+    }
+    Filesystem::IOMemReader inproxy(file);
+    auto in = ImageInput::open("mem.tif", nullptr, &inproxy);
+    std::vector<unsigned char> buf(pixels.size());
+    return in && in->read_image(0, 0, 0, spec.nchannels, TypeUInt8, buf.data())
+           && buf == pixels;
+}
+
+
+
+// Writer cases that failed or wrote wrong pixels: native-format data with
+// partial edge tiles, a tile depth other than 1, and an out-of-range zip
+// quality.
+static void
+test_tiff_write_cases()
+{
+    if (onlyformat.size() && onlyformat != "tiff")
+        return;
+    print("Testing TIFF writes of edge tiles, tile depth, zip quality\n");
+    int threads = OIIO::get_int_attribute("threads");
+    OIIO::attribute("threads", 4);
+    for (int res : { 100, 128 }) {  // with and without partial tiles
+        ImageSpec spec(res, res, 3, TypeUInt8);
+        std::vector<unsigned char> pixels(spec.image_bytes());
+        for (size_t i = 0; i < pixels.size(); ++i)
+            pixels[i] = (unsigned char)(i % 251);
+        for (string_view compression : { "zip", "lzw", "none" }) {
+            ImageSpec tiled = spec;
+            tiled.attribute("compression", compression);
+            tiled.tile_width = tiled.tile_height = 64;
+            OIIO_CHECK_ASSERT(tiff_roundtrip(tiled, TypeUnknown, pixels));
+            tiled.tile_depth = 4;
+            OIIO_CHECK_ASSERT(tiff_roundtrip(tiled, TypeUInt8, pixels));
+        }
+        spec.attribute("compression", "zip");
+        spec.attribute("tiff:zipquality", 12);
+        OIIO_CHECK_ASSERT(tiff_roundtrip(spec, TypeUInt8, pixels));
+        spec.tile_width = spec.tile_height = 64;
+        OIIO_CHECK_ASSERT(tiff_roundtrip(spec, TypeUInt8, pixels));
+    }
+    OIIO::attribute("threads", threads);
+}
+
+
+
+// A strip or tile that fails to decompress must fail the read with an error
+// message, including when several are decoded at once by the thread pool.
+static void
+test_tiff_corrupt_deflate()
+{
+    if (onlyformat.size() && onlyformat != "tiff")
+        return;
+    print("Testing TIFF read of corrupt deflate data\n");
+    int threads = OIIO::get_int_attribute("threads");
+    OIIO::attribute("threads", 4);
+    for (bool tiled : { true, false }) {
+        std::vector<unsigned char> file = make_small_tiff(tiled, true, 0, true);
+        Filesystem::IOMemReader inproxy(file);
+        auto in = ImageInput::open("mem.tif", nullptr, &inproxy);
+        OIIO_CHECK_ASSERT(in);
+        if (!in)
+            continue;
+        in->threads(0);
+        const ImageSpec& spec = in->spec();
+        std::vector<unsigned char> buf(spec.image_bytes());
+        bool ok = tiled ? in->read_native_tiles(0, 0, 0, spec.width, 0,
+                                                spec.height, 0, 1, buf.data())
+                        : in->read_native_scanlines(0, 0, 0, spec.height, 0,
+                                                    buf.data());
+        OIIO_CHECK_ASSERT(!ok);
+        OIIO_CHECK_ASSERT(in->geterror().size());
+    }
+    OIIO::attribute("threads", threads);
+}
+
+
+
 // Explicit-subimage reads must use the requested MIP level's dimensions even
 // if the ImageInput is currently positioned on a different one. DDS uses the
 // base class read_native_scanlines loop.
@@ -1752,6 +2056,10 @@ main(int argc, char* argv[])
     test_tiff_many_tiles();
     test_tiff_read_during_read(true);
     test_tiff_read_during_read(false);
+    test_tiff_tile_depth();
+    test_tiff_edge_tile_padding();
+    test_tiff_write_cases();
+    test_tiff_corrupt_deflate();
     test_read_other_miplevel();
     test_psd_read_other_subimage();
     test_raw_ioproxy();

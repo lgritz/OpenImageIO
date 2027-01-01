@@ -4,6 +4,7 @@
 
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -645,7 +646,7 @@ private:
                                  const void* compressed_buf,
                                  unsigned long csize, void* uncompressed_buf,
                                  size_t strip_bytes, int width, int height,
-                                 bool* ok)
+                                 std::atomic<bool>* decoded)
     {
         OIIO_DASSERT (p.compression == COMPRESSION_ADOBE_DEFLATE /*||
                       p.compression == COMPRESSION_NONE*/);
@@ -661,7 +662,7 @@ private:
         auto zok = uncompress((Bytef*)uncompressed_buf, &uncompressed_size,
                               (const Bytef*)compressed_buf, csize);
         if (zok != Z_OK || uncompressed_size != strip_bytes) {
-            *ok = false;
+            *decoded = false;
             return;
         }
         if (p.byte_swapped && p.format == TypeUInt16)
@@ -1223,10 +1224,9 @@ TIFFInput::spec_dimensions(int subimage, int miplevel)
 bool
 TIFFInput::readspec(bool read_meta)
 {
-    uint32_t width = 0, height = 0, depth = 0;
+    uint32_t width = 0, height = 0;
     TIFFGetField(m_tif, TIFFTAG_IMAGEWIDTH, &width);
     TIFFGetField(m_tif, TIFFTAG_IMAGELENGTH, &height);
-    TIFFGetFieldDefaulted(m_tif, TIFFTAG_IMAGEDEPTH, &depth);
     TIFFGetFieldDefaulted(m_tif, TIFFTAG_SAMPLESPERPIXEL, &m_inputchannels);
 
     if (read_meta) {
@@ -1237,7 +1237,6 @@ TIFFInput::readspec(bool read_meta)
         // between MIP levels
         m_spec.width     = (int)width;
         m_spec.height    = (int)height;
-        m_spec.depth     = (int)depth;
         m_spec.nchannels = (int)m_inputchannels;
     }
 
@@ -1306,7 +1305,9 @@ TIFFInput::readspec(bool read_meta)
     if (TIFFIsTiled(m_tif)) {
         TIFFGetField(m_tif, TIFFTAG_TILEWIDTH, &m_spec.tile_width);
         TIFFGetField(m_tif, TIFFTAG_TILELENGTH, &m_spec.tile_height);
-        TIFFGetFieldDefaulted(m_tif, TIFFTAG_TILEDEPTH, &m_spec.tile_depth);
+        // Volumes are not supported, only the first z slice is read. A
+        // libtiff tile holds one slice, whatever TIFFTAG_TILEDEPTH says.
+        m_spec.tile_depth = 1;
     } else {
         m_spec.tile_width  = 0;
         m_spec.tile_height = 0;
@@ -2386,7 +2387,8 @@ TIFFInput::read_native_scanlines(int subimage, int miplevel, int ybegin,
     // Make room for, and read the raw (still compressed) strips. As each
     // one is read, kick off the decompress and any other extras, to execute
     // in parallel.
-    bool ok        = true;  // failed compression will stash a false here
+    bool ok = true;
+    std::atomic<bool> decoded(true);  // tasks stash false here on failure
     int y          = ybegin;
     size_t ystride = m_spec.scanline_bytes(true);
     int stripchans = m_separate ? 1 : m_spec.nchannels;  // chans in each strip
@@ -2425,9 +2427,10 @@ TIFFInput::read_native_scanlines(int subimage, int miplevel, int ybegin,
                 ok = false;
                 break;  // failed strip read -- bail, don't decompress
             }
-            auto uncompress_etc = [=, &ok](int /*id*/) {
+            auto uncompress_etc = [=, &decoded](int /*id*/) {
                 decode_one_strip(dparams, cbuf, (unsigned long)csize,
-                                 data.data(), strip_bytes, width, rps, &ok);
+                                 data.data(), strip_bytes, width, rps,
+                                 &decoded);
             };
             if (parallelize) {
                 // Push the rest of the work onto the thread pool queue
@@ -2494,7 +2497,9 @@ TIFFInput::read_native_scanlines(int subimage, int miplevel, int ybegin,
         data = data.subspan(ystride);
     }
     tasks.wait();
-    return ok;
+    if (ok && !decoded)
+        errorfmt("Failed to decompress strips (corrupt file?)");
+    return ok && decoded;
 }
 
 
@@ -2812,17 +2817,20 @@ TIFFInput::read_native_tiles_locked(int subimage, int miplevel, int xbegin,
     // parallel.
     std::unique_ptr<char[]> compressed_scratch(new char[cbound * nslots]);
     std::unique_ptr<char[]> scratch(new char[tile_bytes * nslots]);
-    bool ok = true;  // failed compression will stash a false here
+    bool ok = true;
+    std::atomic<bool> decoded(true);  // tasks stash false here on failure
     const DecodeParams dparams = decode_params();
     const int tile_width = m_spec.tile_width, tile_height = m_spec.tile_height;
     const int tile_depth = std::max(1, m_spec.tile_depth);
     // Decode one tile and copy the part inside the rectangle to the caller.
     // Uses no reader state, see DecodeParams.
-    auto decode_tile = [=, &ok](const char* cbuf, unsigned long csize,
-                                char* ubuf, int x, int y, int z, int xw, int yh,
-                                int zd) {
+    auto decode_tile = [=, &decoded](const char* cbuf, unsigned long csize,
+                                     char* ubuf, int x, int y, int z, int xw,
+                                     int yh, int zd) {
         decode_one_strip(dparams, cbuf, csize, ubuf, tile_bytes, tile_width,
-                         tile_height * tile_depth, &ok);
+                         tile_height * tile_depth, &decoded);
+        if (!decoded)
+            return;
         copy_image(dparams.nchannels, xw, yh, zd, ubuf, size_t(pixel_bytes),
                    pixel_bytes, tileystride, tilezstride,
                    data.data() + (z - zbegin) * zstride + (y - ybegin) * ystride
@@ -2860,9 +2868,10 @@ TIFFInput::read_native_tiles_locked(int subimage, int miplevel, int xbegin,
     size_t tileidx = 0;
     for (int z = zbegin, zd = 0; z < zend; z += zd) {
         zd = std::min(zend - z, tile_depth);
-        for (int y = ybegin, yh = 0; ok && y < yend; y += yh) {
+        for (int y = ybegin, yh = 0; ok && decoded && y < yend; y += yh) {
             yh = std::min(yend - y, tile_height);
-            for (int x = xbegin, xw = 0; ok && x < xend; x += xw, ++tileidx) {
+            for (int x = xbegin, xw = 0; ok && decoded && x < xend;
+                 x += xw, ++tileidx) {
                 xw             = std::min(xend - x, tile_width);
                 size_t slot    = tileidx % ntaskslots;
                 bool do_it_now = inflight.busy(slot);
@@ -2894,7 +2903,9 @@ TIFFInput::read_native_tiles_locked(int subimage, int miplevel, int xbegin,
         }
     }
     inflight.wait_all();
-    return ok;
+    if (ok && !decoded)
+        errorfmt("Failed to decompress tiles (corrupt file?)");
+    return ok && decoded;
 }
 
 

@@ -3,6 +3,7 @@
 // https://github.com/AcademySoftwareFoundation/OpenImageIO
 
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -203,7 +204,8 @@ private:
     void compress_one_strip(void* uncompressed_buf, size_t strip_bytes,
                             void* compressed_buf, unsigned long cbound,
                             int channels, int width, int height,
-                            unsigned long* compressed_size, bool* ok);
+                            unsigned long* compressed_size,
+                            std::atomic<bool>* ok);
 
     int tile_index(int x, int y, int z)
     {
@@ -481,6 +483,8 @@ TIFFOutput::open(const std::string& name, const ImageSpec& userspec,
                      m_spec.tile_width, m_spec.tile_height);
             return false;
         }
+        // Volumes are not supported, and a libtiff tile is one z slice.
+        m_spec.tile_depth = 1;
     }
 
     ioproxy_retrieve_from_config(m_spec);
@@ -699,9 +703,8 @@ TIFFOutput::open(const std::string& name, const ImageSpec& userspec,
             if (qual == -1)
                 qual = m_zipquality;
             if (qual > 0) {
-                TIFFSetField(m_tif, TIFFTAG_ZIPQUALITY,
-                             OIIO::clamp(qual, 1, 9));
-                m_zipquality = qual;
+                m_zipquality = OIIO::clamp(qual, 1, 9);
+                TIFFSetField(m_tif, TIFFTAG_ZIPQUALITY, m_zipquality);
             }
         }
 #if ENABLE_JPEG_COMPRESSION
@@ -1473,7 +1476,8 @@ void
 TIFFOutput::compress_one_strip(void* uncompressed_buf, size_t strip_bytes,
                                void* compressed_buf, unsigned long cbound,
                                int channels, int width, int height,
-                               unsigned long* compressed_size, bool* ok)
+                               unsigned long* compressed_size,
+                               std::atomic<bool>* ok)
 {
     if (m_spec.format == TypeUInt8)
         horizontal_predictor((unsigned char*)uncompressed_buf,
@@ -1577,8 +1581,8 @@ TIFFOutput::write_scanlines(int ybegin, int yend, int z, TypeDesc format,
     int y_at_stripstart = y;
 
     // Compress all the strips in parallel using the thread pool.
-    task_set tasks(pool);
-    bool ok = true;  // failed compression will stash a false here
+    std::atomic<bool> ok(true);  // failed compression will stash a false here
+    task_set tasks(pool);        // after `ok`, which the tasks write to
     for (size_t stripidx = 0; y + m_rowsperstrip <= yend;
          y += m_rowsperstrip, ++stripidx) {
         char* cbuf = compressed_scratch.get() + stripidx * cbound;
@@ -1619,6 +1623,10 @@ TIFFOutput::write_scanlines(int ybegin, int yend, int z, TypeDesc format,
             return false;
         }
     }
+    if (!ok) {
+        errorfmt("Compression error");
+        return false;
+    }
 
     // Should we checkpoint? Only if we have enough scanlines and enough
     // time has passed (or if using JPEG compression, for which it seems
@@ -1638,7 +1646,8 @@ TIFFOutput::write_scanlines(int ybegin, int yend, int z, TypeDesc format,
     // Write the stray scanlines at the end that can't make a full strip.
     // Or all the scanlines if we weren't trying to write strips.
     for (; ok && y < yend; ++y) {
-        ok &= write_scanline(y, z, format, data, xstride);
+        if (!write_scanline(y, z, format, data, xstride))
+            ok = false;
         data = (char*)data + ystride;
     }
 
@@ -1794,8 +1803,8 @@ TIFFOutput::write_tiles(int xbegin, int xend, int ybegin, int yend, int zbegin,
                        xend - xbegin, yend - ybegin);
 
     // Compress all the tiles in parallel using the thread pool.
-    task_set tasks(pool);
-    bool ok = true;  // failed compression will stash a false here
+    std::atomic<bool> ok(true);  // failed compression will stash a false here
+    task_set tasks(pool);        // after `ok`, which the tasks write to
     for (int z = zbegin, tileno = 0; z < zend; z += m_spec.tile_depth) {
         for (int y = ybegin; y < yend; y += m_spec.tile_height) {
             for (int x = xbegin; ok && x < xend;
@@ -1810,14 +1819,18 @@ TIFFOutput::write_tiles(int xbegin, int xend, int ybegin, int yend, int zbegin,
                     stride_t tile_xstride = xstride;
                     stride_t tile_ystride = ystride;
                     stride_t tile_zstride = zstride;
-                    // Partial tiles at the edge need to be padded to the
-                    // full tile size.
+                    // Partial tiles at the edge need to be padded with zeros
+                    // to the full tile size.
                     std::unique_ptr<unsigned char[]> padded_tile;
                     if (xw < m_spec.tile_width || yh < m_spec.tile_height
                         || zd < m_spec.tile_depth) {
-                        stride_t pixelsize = format.size() * m_spec.nchannels;
+                        stride_t pixelsize
+                            = format == TypeUnknown
+                                  ? stride_t(m_spec.pixel_bytes(true))
+                                  : stride_t(format.size() * m_spec.nchannels);
                         padded_tile.reset(
-                            new unsigned char[pixelsize * m_spec.tile_pixels()]);
+                            new unsigned char[pixelsize
+                                              * m_spec.tile_pixels()]());
                         OIIO::copy_image(m_spec.nchannels, xw, yh, zd,
                                          tilestart, pixelsize, xstride, ystride,
                                          zstride, padded_tile.get(), pixelsize,
@@ -1872,7 +1885,7 @@ TIFFOutput::write_tiles(int xbegin, int xend, int ybegin, int yend, int zbegin,
                     < 0) {
                     std::string err = oiio_tiff_last_error();
                     errorfmt(
-                        "TIFFWriteRawTile failed writing tile {} (x={},y={},z={}): %s",
+                        "TIFFWriteRawTile failed writing tile {} (x={},y={},z={}): {}",
                         tile_index(x, y, z), x, y, z,
                         err.size() ? err.c_str() : "unknown error");
                     return false;
@@ -1880,6 +1893,8 @@ TIFFOutput::write_tiles(int xbegin, int xend, int ybegin, int yend, int zbegin,
             }
         }
     }
+    if (!ok)
+        errorfmt("Compression error");
     return ok;
 }
 

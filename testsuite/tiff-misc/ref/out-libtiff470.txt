@@ -25,7 +25,7 @@ oiiotool ERROR: read : File does not exist: "src/crash-1643.tif"
 Full command line was:
 > oiiotool --oiioattrib try_all_readers 0 --info src/crash-1643.tif -o out.exr
 iconvert ERROR copying "src/crash-1709.tif" to "crash-1709.exr" :
-	
+	Failed to decompress tiles (corrupt file?)
 Reading gps.tif
 gps.tif              :   64 x   64, 3 channel, uint8 tiff
     channel list: R, G, B

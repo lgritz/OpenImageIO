@@ -278,7 +278,9 @@ ImageOutput::write_tiles(int xbegin, int xend, int ybegin, int yend, int zbegin,
                        xend - xbegin, yend - ybegin);
 
     bool ok            = true;
-    stride_t pixelsize = format.size() * m_spec.nchannels;
+    stride_t pixelsize = format == TypeUnknown
+                             ? native_pixel_bytes
+                             : stride_t(format.size() * m_spec.nchannels);
     std::unique_ptr<char[]> buf;
     for (int z = zbegin; z < zend; z += std::max(1, m_spec.tile_depth)) {
         int zd = std::min(zend - z, m_spec.tile_depth);
