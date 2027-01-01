@@ -233,6 +233,23 @@ def test_nmiplevels():
         print(" ", f, "nmiplevels:", buf.nmiplevels)
 
 
+# Test that int8 pixels come back as a signed numpy array.
+def test_int8_pixels():
+    print("\nTesting int8 pixels")
+    buf = oiio.ImageBuf(oiio.ImageSpec(2, 2, 1, "int8"))
+    vals = (-1.0, -0.5, 0.25, 1.0)
+    for i, v in enumerate(vals):
+        buf.setpixel(i % 2, i // 2, (v,))
+    pixels = buf.get_pixels(oiio.INT8)
+    print("  get_pixels(INT8) dtype", pixels.dtype, "values",
+          [int(v) for v in pixels.flatten()])
+    print("  getpixel", ftupstr(buf.getpixel(0, 0)), ftupstr(buf.getpixel(1, 1)))
+    frombuf = oiio.ImageBuf(numpy.array([[-127, -64], [32, 127]], dtype="int8"))
+    print("  from int8 array:", frombuf.spec().format,
+          ftupstr(frombuf.getpixel(0, 0)), ftupstr(frombuf.getpixel(1, 1)))
+
+
+
 # Test that get_pixels rejects an UNKNOWN format with a ValueError.
 def test_get_pixels_unknown():
     print("\nTesting get_pixels with UNKNOWN format")
@@ -455,6 +472,7 @@ try:
     test_outofrange_subimage_miplevel ()
     test_nmiplevels()
     test_get_pixels_unknown()
+    test_int8_pixels()
     test_pickle()
 
     print("\nDone.")

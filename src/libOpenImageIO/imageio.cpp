@@ -884,7 +884,7 @@ pvt::convert_to_float(const void* src, float* dst, int nvals, TypeDesc format)
     case TypeDesc::UINT16:
         convert_type((const unsigned short*)src, dst, nvals);
         break;
-    case TypeDesc::INT8: convert_type((const char*)src, dst, nvals); break;
+    case TypeDesc::INT8: convert_type((const int8_t*)src, dst, nvals); break;
     case TypeDesc::INT16: convert_type((const short*)src, dst, nvals); break;
     case TypeDesc::INT: convert_type((const int*)src, dst, nvals); break;
     case TypeDesc::UINT:
@@ -1029,7 +1029,7 @@ convert_pixel_values(TypeDesc src_type, const void* src, TypeDesc dst_type,
     case TypeDesc::UINT8: convert_type(buf, (unsigned char*)dst, n); break;
     case TypeDesc::UINT16: convert_type(buf, (unsigned short*)dst, n); break;
     case TypeDesc::HALF: convert_type(buf, (half*)dst, n); break;
-    case TypeDesc::INT8: convert_type(buf, (char*)dst, n); break;
+    case TypeDesc::INT8: convert_type(buf, (int8_t*)dst, n); break;
     case TypeDesc::INT16: convert_type(buf, (short*)dst, n); break;
     case TypeDesc::INT: convert_type(buf, (int*)dst, n); break;
     case TypeDesc::UINT: convert_type(buf, (unsigned int*)dst, n); break;
@@ -1391,8 +1391,8 @@ premult(int nchannels, int width, int height, int depth, int chbegin, int chend,
                      ystride, zstride, alpha_channel, z_channel);
         break;
     case TypeDesc::INT8:
-        premult_impl(width, height, depth, chbegin, chend, (char*)data, xstride,
-                     ystride, zstride, alpha_channel, z_channel);
+        premult_impl(width, height, depth, chbegin, chend, (int8_t*)data,
+                     xstride, ystride, zstride, alpha_channel, z_channel);
         break;
     case TypeDesc::INT16:
         premult_impl(width, height, depth, chbegin, chend, (short*)data,

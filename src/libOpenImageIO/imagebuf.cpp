@@ -2697,7 +2697,7 @@ ImageBuf::setpixel(int x, int y, int z, cspan<float> pixelspan)
     case TypeDesc::UINT8:
         setpixel_<unsigned char>(*this, x, y, z, pixel, n);
         break;
-    case TypeDesc::INT8: setpixel_<char>(*this, x, y, z, pixel, n); break;
+    case TypeDesc::INT8: setpixel_<int8_t>(*this, x, y, z, pixel, n); break;
     case TypeDesc::UINT16:
         setpixel_<unsigned short>(*this, x, y, z, pixel, n);
         break;

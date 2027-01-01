@@ -234,4 +234,5 @@ getattribute TypeString blahblah :  None
 Testing ImageSpec pickling:
   ImageSpec pickle round trip (all protocols): ok
   empty ImageSpec pickle round trip: ok
+  int8 attributes: -5 (-128, -1, 127)
 Done.

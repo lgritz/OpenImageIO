@@ -311,6 +311,16 @@ try:
                     and pempty.width == empty.width and pempty.channelnames == empty.channelnames)
            else "FAILED")
 
+    # int8 metadata can't be set from Python, so unpickle a state that has
+    # some. The type tuple (3, 1, 0, n) is (INT8, SCALAR, NOSEMANTICS, n).
+    state = list(oiio.ImageSpec(1, 1, 1, oiio.UINT8).__getstate__())
+    state[5] = [("int8_attr", (3, 1, 0, 0), 1, 0, b"\xfb"),
+                ("int8_array_attr", (3, 1, 0, 3), 1, 0, b"\x80\xff\x7f")]
+    i8spec = oiio.ImageSpec.__new__(oiio.ImageSpec)
+    i8spec.__setstate__(tuple(state))
+    print("  int8 attributes:", i8spec.getattribute("int8_attr"),
+          i8spec.getattribute("int8_array_attr"))
+
     print("Done.")
 except Exception as detail:
     print ("Unknown exception:", detail)

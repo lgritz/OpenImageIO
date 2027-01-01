@@ -2984,6 +2984,68 @@ test_demosaic()
 
 
 
+// IBA type dispatch of INT8 images must treat the pixels as signed, even on
+// platforms where plain char is not.
+static void
+test_int8()
+{
+    print("test int8 images\n");
+    const int nc          = 3;
+    const float fillf[nc] = { -1.0f, -0.5f, 0.25f };
+    const int8_t raw[nc]  = { -127, -64, 32 };
+    const float rawf[nc]  = { -1.0f, -64.0f / 127.0f, 32.0f / 127.0f };
+    ImageSpec spec(4, 4, nc, TypeInt8);
+    ImageBuf A(spec);
+    OIIO_CHECK_ASSERT(ImageBufAlgo::fill(A, cspan<float>(fillf)));
+    for (int c = 0; c < nc; ++c)
+        OIIO_CHECK_EQUAL(int(((const int8_t*)A.pixeladdr(1, 2))[c]),
+                         int(raw[c]));
+
+    auto stats = ImageBufAlgo::computePixelStats(A);
+    float constcolor[nc];
+    OIIO_CHECK_ASSERT(ImageBufAlgo::isConstantColor(A, 0.0f, constcolor));
+    for (int c = 0; c < nc; ++c) {
+        OIIO_CHECK_EQUAL(stats.min[c], rawf[c]);
+        OIIO_CHECK_EQUAL(stats.max[c], rawf[c]);
+        OIIO_CHECK_EQUAL_THRESH(stats.avg[c], rawf[c], 1.0e-6f);
+        OIIO_CHECK_EQUAL(constcolor[c], rawf[c]);
+    }
+
+    // Conversion to and from other types
+    ImageBuf F = ImageBufAlgo::copy(A, TypeFloat);
+    ImageBuf B = ImageBufAlgo::copy(F, TypeInt8);
+    ImageBuf S = ImageBufAlgo::copy(A, TypeInt16);
+    float pel[nc];
+    F.getpixel(1, 2, 0, span<float>(pel));
+    for (int c = 0; c < nc; ++c) {
+        OIIO_CHECK_EQUAL(pel[c], rawf[c]);
+        OIIO_CHECK_EQUAL(int(((const int8_t*)B.pixeladdr(1, 2))[c]),
+                         int(raw[c]));
+        OIIO_CHECK_EQUAL(int(((const int16_t*)S.pixeladdr(1, 2))[c]),
+                         int(std::lround(rawf[c] * 32767.0f)));
+    }
+
+    // Pixel math: channel reorder, add, mul, abs
+    ImageBuf R    = ImageBufAlgo::channels(A, 3, { 2, 1, 0 });
+    ImageBuf Sum  = ImageBufAlgo::add(A, R);
+    ImageBuf Prod = ImageBufAlgo::mul(A, R);
+    ImageBuf Abs  = ImageBufAlgo::abs(A);
+    OIIO_CHECK_EQUAL(Sum.spec().format, TypeInt8);
+    const int8_t* r = (const int8_t*)R.pixeladdr(3, 3);
+    const int8_t* s = (const int8_t*)Sum.pixeladdr(3, 3);
+    const int8_t* p = (const int8_t*)Prod.pixeladdr(3, 3);
+    const int8_t* a = (const int8_t*)Abs.pixeladdr(3, 3);
+    for (int c = 0; c < nc; ++c) {
+        int other = raw[nc - 1 - c];
+        OIIO_CHECK_EQUAL(int(r[c]), other);
+        OIIO_CHECK_EQUAL(int(s[c]), raw[c] + other);
+        OIIO_CHECK_EQUAL(int(p[c]), int(std::lround(raw[c] * other / 127.0f)));
+        OIIO_CHECK_EQUAL(int(a[c]), std::abs(int(raw[c])));
+    }
+}
+
+
+
 int
 main(int argc, char** argv)
 {
@@ -3044,6 +3106,7 @@ main(int argc, char** argv)
     test_yee();
     test_FLIP();
     test_demosaic();
+    test_int8();
     test_simple_perpixel<float>();
     test_simple_perpixel<half>();
 

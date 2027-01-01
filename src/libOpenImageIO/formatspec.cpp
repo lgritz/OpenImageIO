@@ -74,7 +74,7 @@ pvt::get_default_quantize(TypeDesc format, long long& quant_min,
         get_default_quantize_<float>(quant_min, quant_max);
         break;
     case TypeDesc::INT8:
-        get_default_quantize_<char>(quant_min, quant_max);
+        get_default_quantize_<int8_t>(quant_min, quant_max);
         break;
     case TypeDesc::INT16:
         get_default_quantize_<short>(quant_min, quant_max);

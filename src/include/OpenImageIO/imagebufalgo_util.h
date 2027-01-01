@@ -296,7 +296,7 @@ inline bool is_common_pixel_type(TypeDesc t)
     case TypeDesc::UINT16:                                              \
         ret = func<unsigned short> (R, __VA_ARGS__); break;             \
     case TypeDesc::INT8  :                                              \
-        ret = func<char> (R, __VA_ARGS__); break;                       \
+        ret = func<int8_t> (R, __VA_ARGS__); break;                     \
     case TypeDesc::INT16 :                                              \
         ret = func<short> (R, __VA_ARGS__); break;                      \
     case TypeDesc::UINT  :                                              \
@@ -322,7 +322,7 @@ inline bool is_common_pixel_type(TypeDesc t)
     case TypeDesc::UINT16:                                              \
         ret = func<Rtype,unsigned short> (R, __VA_ARGS__); break;       \
     case TypeDesc::INT8 :                                               \
-        ret = func<Rtype,char> (R, __VA_ARGS__); break;                 \
+        ret = func<Rtype,int8_t> (R, __VA_ARGS__); break;               \
     case TypeDesc::INT16 :                                              \
         ret = func<Rtype,short> (R, __VA_ARGS__); break;                \
     case TypeDesc::UINT :                                               \
@@ -354,7 +354,7 @@ inline bool is_common_pixel_type(TypeDesc t)
         OIIO_DISPATCH_TYPES2_HELP(ret,name,func,unsigned short,Atype,R,__VA_ARGS__); \
         break;                                                          \
     case TypeDesc::INT8:                                                \
-        OIIO_DISPATCH_TYPES2_HELP(ret,name,func,char,Atype,R,__VA_ARGS__);  \
+        OIIO_DISPATCH_TYPES2_HELP(ret,name,func,int8_t,Atype,R,__VA_ARGS__);\
         break;                                                          \
     case TypeDesc::INT16:                                               \
         OIIO_DISPATCH_TYPES2_HELP(ret,name,func,short,Atype,R,__VA_ARGS__); \

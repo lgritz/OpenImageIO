@@ -352,7 +352,8 @@ make_numpy_array(TypeDesc format, void* data, int dims, size_t chans,
                                 height, depth);
     }
     if (format == TypeDesc::INT8) {
-        return make_numpy_array((char*)data, dims, chans, width, height, depth);
+        return make_numpy_array((int8_t*)data, dims, chans, width, height,
+                                depth);
     }
     if (format == TypeDesc::INT16) {
         return make_numpy_array((short*)data, dims, chans, width, height,
@@ -415,6 +416,8 @@ make_pyobject(const void* data, TypeDesc type, int nvalues,
         return C_to_val_or_tuple((const char**)data, type, nvalues);
     if (type.basetype == TypeDesc::UINT32)
         return C_to_val_or_tuple((const unsigned int*)data, type, nvalues);
+    if (type.basetype == TypeDesc::INT8)
+        return C_to_val_or_tuple((const int8_t*)data, type, nvalues);
     if (type.basetype == TypeDesc::INT16)
         return C_to_val_or_tuple((const short*)data, type, nvalues);
     if (type.basetype == TypeDesc::UINT16)

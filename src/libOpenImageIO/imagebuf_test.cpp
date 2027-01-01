@@ -5,6 +5,7 @@
 
 #include <OpenImageIO/argparse.h>
 #include <OpenImageIO/benchmark.h>
+#include <OpenImageIO/deepdata.h>
 #include <OpenImageIO/filesystem.h>
 #include <OpenImageIO/imagebuf.h>
 #include <OpenImageIO/imagebufalgo.h>
@@ -1027,6 +1028,97 @@ getargs(int argc, char* argv[])
 
 
 
+// INT8 pixel data is signed, even on platforms where plain char is not
+void
+test_int8_pixels()
+{
+    print("\nTesting int8 pixels\n");
+    const int n            = 4;
+    const int8_t raw[n]    = { -128, -1, 0, 127 };
+    const float expectf[n] = { -128.0f / 127.0f, -1.0f / 127.0f, 0.0f, 1.0f };
+    ImageSpec spec(2, 2, 1, TypeInt8);
+    ImageBuf A(spec);
+    OIIO_CHECK_ASSERT(A.set_pixels(A.roi(), cspan<int8_t>(raw)));
+    for (int i = 0; i < n; ++i) {
+        int x = i % 2, y = i / 2;
+        OIIO_CHECK_EQUAL(int(*(const int8_t*)A.pixeladdr(x, y)), int(raw[i]));
+        OIIO_CHECK_EQUAL(A.getchannel(x, y, 0, 0), expectf[i]);
+        float v = 0.0f;
+        A.getpixel(x, y, 0, span<float>(&v, 1));
+        OIIO_CHECK_EQUAL(v, expectf[i]);
+        A.interppixel(x + 0.5f, y + 0.5f, span<float>(&v, 1));
+        OIIO_CHECK_EQUAL(v, expectf[i]);
+    }
+    float f[n];
+    OIIO_CHECK_ASSERT(A.get_pixels(A.roi(), span<float>(f)));
+    for (int i = 0; i < n; ++i)
+        OIIO_CHECK_EQUAL(f[i], expectf[i]);
+    int i = 0;
+    for (ImageBuf::ConstIterator<int8_t> p(A); !p.done(); ++p, ++i)
+        OIIO_CHECK_EQUAL(float(p[0]), expectf[i]);
+
+    // Set from float values by several routes, check the stored bytes
+    const float setf[n]                      = { -1.0f, -0.5f, 0.25f, 1.0f };
+    const int8_t expectraw[n]                = { -127, -64, 32, 127 };
+    std::function<void(ImageBuf&)> setters[] = {
+        [&](ImageBuf& B) {
+            for (int i = 0; i < n; ++i)
+                B.setpixel(i % 2, i / 2, 0, cspan<float>(&setf[i], 1));
+        },
+        [&](ImageBuf& B) { B.set_pixels(B.roi(), cspan<float>(setf)); },
+        [&](ImageBuf& B) {
+            int i = 0;
+            for (ImageBuf::Iterator<int8_t> p(B); !p.done(); ++p, ++i)
+                p[0] = setf[i];
+        },
+    };
+    for (auto& setter : setters) {
+        ImageBuf B(spec);
+        setter(B);
+        int8_t stored[n];
+        OIIO_CHECK_ASSERT(B.get_pixels(B.roi(), span<int8_t>(stored)));
+        for (int i = 0; i < n; ++i)
+            OIIO_CHECK_EQUAL(int(stored[i]), int(expectraw[i]));
+    }
+
+    // Interpolation of a constant negative image
+    ImageBuf C(ImageSpec(4, 4, 1, TypeInt8));
+    const float neg = -1.0f;
+    ImageBufAlgo::fill(C, cspan<float>(&neg, 1));
+    float v = 0.0f;
+    C.interppixel(2.0f, 2.0f, span<float>(&v, 1));
+    OIIO_CHECK_EQUAL(v, -1.0f);
+    C.interppixel_bicubic(2.0f, 2.0f, span<float>(&v, 1));
+    OIIO_CHECK_EQUAL_THRESH(v, -1.0f, 1.0e-6f);
+}
+
+
+
+void
+test_int8_deep()
+{
+    print("\nTesting int8 deep data\n");
+    const TypeDesc types[]    = { TypeInt8, TypeFloat };
+    const std::string names[] = { "A", "Z" };
+    DeepData dd;
+    dd.init(1, 2, cspan<TypeDesc>(types), cspan<std::string>(names));
+    dd.set_samples(0, 3);
+    dd.set_deep_value(0, 0, 0, -1.0f);
+    dd.set_deep_value(0, 0, 1, 0.25f);
+    dd.set_deep_value(0, 0, 2, std::numeric_limits<uint32_t>::max());
+    OIIO_CHECK_EQUAL(int(*(const int8_t*)dd.data_ptr(0, 0, 0)), -127);
+    OIIO_CHECK_EQUAL(int(*(const int8_t*)dd.data_ptr(0, 0, 1)), 32);
+    OIIO_CHECK_EQUAL(int(*(const int8_t*)dd.data_ptr(0, 0, 2)), 127);
+    OIIO_CHECK_EQUAL(dd.deep_value(0, 0, 0), -1.0f);
+    OIIO_CHECK_EQUAL(dd.deep_value(0, 0, 1), 32.0f / 127.0f);
+    OIIO_CHECK_EQUAL(dd.deep_value(0, 0, 2), 1.0f);
+    OIIO_CHECK_EQUAL(dd.deep_value_uint(0, 0, 0), 0u);
+    OIIO_CHECK_EQUAL(dd.deep_value_uint(0, 0, 2),
+                     std::numeric_limits<uint32_t>::max());
+}
+
+
+
 int
 main(int argc, char* argv[])
 {
@@ -1076,6 +1168,8 @@ main(int argc, char* argv[])
     test_read_channel_subset();
 
     test_set_get_pixels();
+    test_int8_pixels();
+    test_int8_deep();
     time_get_pixels();
 
     test_thumbnail();

@@ -4271,7 +4271,7 @@ OIIO_FORCEINLINE void vint4::load (const char *values) {
     int8x8_t s8 = vreinterpret_s8_u32 (vdup_n_u32 (bits));
     m_simd = vmovl_s16 (vget_low_s16 (vmovl_s8 (s8)));
 #else
-    SIMD_CONSTRUCT (values[i]);
+    SIMD_CONSTRUCT (int8_t(values[i]));
 #endif
 }
 
@@ -5139,7 +5139,7 @@ OIIO_FORCEINLINE void vint8::load (const char *values) {
     m_4[0].load(values);
     m_4[1].load(values+4);
 #else
-    SIMD_CONSTRUCT (values[i]);
+    SIMD_CONSTRUCT (int8_t(values[i]));
 #endif
 }
 
@@ -6814,7 +6814,7 @@ OIIO_FORCEINLINE void vfloat4::load (const char *values) {
 #elif OIIO_SIMD_NEON
     m_simd = vcvtq_f32_s32 (vint4(values).simd());
 #else
-    SIMD_CONSTRUCT (values[i]);
+    SIMD_CONSTRUCT (int8_t(values[i]));
 #endif
 }
 
@@ -8135,7 +8135,8 @@ OIIO_FORCEINLINE void vfloat3::load (const unsigned char *values) {
 }
 
 OIIO_FORCEINLINE void vfloat3::load (const char *values) {
-    vfloat4::load (float(values[0]), float(values[1]), float(values[2]));
+    vfloat4::load (float(int8_t(values[0])), float(int8_t(values[1])),
+                   float(int8_t(values[2])));
 }
 
 #if defined(_HALF_H_) || defined(IMATH_HALF_H_)
@@ -8858,7 +8859,7 @@ OIIO_FORCEINLINE void vfloat8::load (const char *values) {
     m_4[0].load(values);
     m_4[1].load(values+4);
 #else
-    SIMD_CONSTRUCT (values[i]);
+    SIMD_CONSTRUCT (int8_t(values[i]));
 #endif
 }
 

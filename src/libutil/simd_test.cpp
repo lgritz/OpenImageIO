@@ -1602,6 +1602,23 @@ test_special()
         OIIO_CHECK_SIMD_EQUAL (vfloat4(c127)*vfloat4(1.0f/127.0), vfloat4(1.0f));
     }
 
+    {
+        // Loading from char* is of int8 data, even if plain char is unsigned
+        const char c[] = { char(-128), char(-1), 0, 127,
+                           char(-2), char(-3), char(-4), char(-5),
+                           char(-6), 7, char(-8), 9,
+                           char(-10), 11, char(-12), char(-127) };
+        OIIO_CHECK_SIMD_EQUAL (vint4(c), vint4(-128, -1, 0, 127));
+        OIIO_CHECK_SIMD_EQUAL (vfloat4(c), vfloat4(-128, -1, 0, 127));
+        OIIO_CHECK_SIMD_EQUAL (vfloat3(c), vfloat3(-128, -1, 0));
+        OIIO_CHECK_SIMD_EQUAL (vint8(c), vint8(-128, -1, 0, 127, -2, -3, -4, -5));
+        OIIO_CHECK_SIMD_EQUAL (vfloat8(c), vfloat8(-128, -1, 0, 127, -2, -3, -4, -5));
+        OIIO_CHECK_SIMD_EQUAL (vint16(c), vint16(-128, -1, 0, 127, -2, -3, -4, -5,
+                                                 -6, 7, -8, 9, -10, 11, -12, -127));
+        OIIO_CHECK_SIMD_EQUAL (vfloat16(c), vfloat16(-128, -1, 0, 127, -2, -3, -4, -5,
+                                                     -6, 7, -8, 9, -10, 11, -12, -127));
+    }
+
     // Test the 2-vfloat4 shuffle
     {
         #define PERMUTE(a,b,c,d) ((d<<6)|(c<<4)|(b<<2)|(a<<0))

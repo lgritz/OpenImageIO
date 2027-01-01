@@ -675,7 +675,7 @@ DeepData::deep_value(int64_t pixel, int channel, int sample) const
         return ConstDataArrayProxy<unsigned char, float>(
             (const unsigned char*)ptr)[0];
     case TypeDesc::INT8:
-        return ConstDataArrayProxy<char, float>((const char*)ptr)[0];
+        return ConstDataArrayProxy<int8_t, float>((const int8_t*)ptr)[0];
     case TypeDesc::UINT16:
         return ConstDataArrayProxy<unsigned short, float>(
             (const unsigned short*)ptr)[0];
@@ -713,7 +713,7 @@ DeepData::deep_value_uint(int64_t pixel, int channel, int sample) const
         return ConstDataArrayProxy<unsigned char, uint32_t>(
             (const unsigned char*)ptr)[0];
     case TypeDesc::INT8:
-        return ConstDataArrayProxy<char, uint32_t>((const char*)ptr)[0];
+        return ConstDataArrayProxy<int8_t, uint32_t>((const int8_t*)ptr)[0];
     case TypeDesc::UINT16:
         return ConstDataArrayProxy<unsigned short, uint32_t>(
             (const unsigned short*)ptr)[0];
@@ -756,7 +756,7 @@ DeepData::set_deep_value(int64_t pixel, int channel, int sample, float value)
         DataArrayProxy<unsigned char, float>((unsigned char*)ptr)[0] = value;
         break;
     case TypeDesc::INT8:
-        DataArrayProxy<char, float>((char*)ptr)[0] = value;
+        DataArrayProxy<int8_t, float>((int8_t*)ptr)[0] = value;
         break;
     case TypeDesc::UINT16:
         DataArrayProxy<unsigned short, float>((unsigned short*)ptr)[0] = value;
@@ -796,7 +796,7 @@ DeepData::set_deep_value(int64_t pixel, int channel, int sample, uint32_t value)
         DataArrayProxy<unsigned char, uint32_t>((unsigned char*)ptr)[0] = value;
         break;
     case TypeDesc::INT8:
-        DataArrayProxy<char, uint32_t>((char*)ptr)[0] = value;
+        DataArrayProxy<int8_t, uint32_t>((int8_t*)ptr)[0] = value;
         break;
     case TypeDesc::UINT16:
         DataArrayProxy<unsigned short, uint32_t>(

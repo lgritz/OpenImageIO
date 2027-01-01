@@ -662,6 +662,78 @@ getargs(int argc, char* argv[])
 
 
 
+// INT8 pixel data is signed, even on platforms where plain char is not
+static void
+test_int8_pixel_values()
+{
+    print("\nTesting int8 pixel value conversion\n");
+    const int n            = 6;
+    const int8_t i8[n]     = { -128, -127, -1, 0, 1, 127 };
+    const float expectf[n] = { -128.0f / 127.0f, -1.0f, -1.0f / 127.0f, 0.0f,
+                               1.0f / 127.0f,    1.0f };
+    float f[n];
+    OIIO_CHECK_ASSERT(convert_pixel_values(TypeInt8, i8, TypeFloat, f, n));
+    for (int i = 0; i < n; ++i)
+        OIIO_CHECK_EQUAL(f[i], expectf[i]);
+    std::fill_n(f, n, 0.0f);
+    OIIO_CHECK_ASSERT(convert_pixel_values(cspan<int8_t>(i8), span<float>(f)));
+    for (int i = 0; i < n; ++i)
+        OIIO_CHECK_EQUAL(f[i], expectf[i]);
+
+    int8_t back[n] = { 0, 0, 0, 0, 0, 0 };
+    OIIO_CHECK_ASSERT(convert_pixel_values(TypeFloat, f, TypeInt8, back, n));
+    for (int i = 0; i < n; ++i)
+        OIIO_CHECK_EQUAL(int(back[i]), int(i8[i]));
+    const float outofrange[2] = { -2.0f, 2.0f };
+    OIIO_CHECK_ASSERT(
+        convert_pixel_values(TypeFloat, outofrange, TypeInt8, back, 2));
+    OIIO_CHECK_EQUAL(int(back[0]), -128);
+    OIIO_CHECK_EQUAL(int(back[1]), 127);
+
+    // int8 to and from other integer types
+    const int16_t expect16[n] = { -32768, -32767, -258, 0, 258, 32767 };
+    int16_t i16[n];
+    OIIO_CHECK_ASSERT(convert_pixel_values(TypeInt8, i8, TypeInt16, i16, n));
+    for (int i = 0; i < n; ++i)
+        OIIO_CHECK_EQUAL(i16[i], expect16[i]);
+    OIIO_CHECK_ASSERT(convert_pixel_values(TypeInt16, i16, TypeInt8, back, n));
+    for (int i = 0; i < n; ++i)
+        OIIO_CHECK_EQUAL(int(back[i]), std::max(int(i8[i]), -127));
+    const uint8_t expectu8[n] = { 0, 0, 0, 0, 2, 255 };
+    uint8_t u8[n];
+    OIIO_CHECK_ASSERT(convert_pixel_values(TypeInt8, i8, TypeUInt8, u8, n));
+    for (int i = 0; i < n; ++i)
+        OIIO_CHECK_EQUAL(int(u8[i]), int(expectu8[i]));
+    OIIO_CHECK_ASSERT(convert_pixel_values(TypeUInt8, u8, TypeInt8, back, n));
+    OIIO_CHECK_EQUAL(int(back[0]), 0);
+    OIIO_CHECK_EQUAL(int(back[4]), 1);
+    OIIO_CHECK_EQUAL(int(back[5]), 127);
+
+    // convert_image, with strides
+    const int8_t img[2 * 2 * 2] = { -127, 127, -64, 0, 64, -1, 1, -128 };
+    float fimg[2 * 2 * 2];
+    OIIO_CHECK_ASSERT(convert_image(2, 2, 2, 1, img, TypeInt8, AutoStride,
+                                    AutoStride, AutoStride, fimg, TypeFloat,
+                                    AutoStride, AutoStride, AutoStride));
+    for (int i = 0; i < 8; ++i)
+        OIIO_CHECK_EQUAL(fimg[i], float(img[i]) / 127.0f);
+    int8_t img2[2 * 2 * 2];
+    OIIO_CHECK_ASSERT(convert_image(2, 2, 2, 1, fimg, TypeFloat, AutoStride,
+                                    AutoStride, AutoStride, img2, TypeInt8,
+                                    AutoStride, AutoStride, AutoStride));
+    OIIO_CHECK_ASSERT(0 == memcmp(img, img2, sizeof(img)));
+
+    // premult: 4 pixels of (color, alpha)
+    int8_t pm[4 * 2]             = { -100, 64, 100, 64, -127, 127, 50, 0 };
+    const int8_t expectpm[4 * 2] = { -50, 64, 50, 64, -127, 127, 0, 0 };
+    premult(2, 4, 1, 1, 0, 2, TypeInt8, pm, AutoStride, AutoStride, AutoStride,
+            1);
+    for (int i = 0; i < 8; ++i)
+        OIIO_CHECK_EQUAL(int(pm[i]), int(expectpm[i]));
+}
+
+
+
 int
 main(int argc, char* argv[])
 {
@@ -711,6 +783,7 @@ main(int argc, char* argv[])
 
     test_image_span_within_span();
     test_convert_pixel_values_float_variant();
+    test_int8_pixel_values();
 
     benchmark_image_span_passing();
 
