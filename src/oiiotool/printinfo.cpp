@@ -151,7 +151,7 @@ dump_flat_data(std::ostream& out, ImageInput* input,
     case TypeDesc::UINT8: ret = func<unsigned char>(R, __VA_ARGS__); break;   \
     case TypeDesc::HALF: ret = func<half>(R, __VA_ARGS__); break;             \
     case TypeDesc::UINT16: ret = func<unsigned short>(R, __VA_ARGS__); break; \
-    case TypeDesc::INT8: ret = func<char>(R, __VA_ARGS__); break;             \
+    case TypeDesc::INT8: ret = func<int8_t>(R, __VA_ARGS__); break;           \
     case TypeDesc::INT16: ret = func<short>(R, __VA_ARGS__); break;           \
     case TypeDesc::UINT: ret = func<unsigned int>(R, __VA_ARGS__); break;     \
     case TypeDesc::INT: ret = func<int>(R, __VA_ARGS__); break;               \

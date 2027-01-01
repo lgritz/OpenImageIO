@@ -257,6 +257,9 @@ command += oiiotool ("--missingfile checker box.tif missing.tif --over -o box_ov
 command += oiiotool ("--pattern fill:left=0,0,0:right=1,1,0 2x2 3 -d half -o dump.exr")
 command += oiiotool ("-echo dumpdata: --dumpdata dump.exr")
 command += oiiotool ("-echo dumpdata:C --dumpdata:C=data dump.exr")
+command += oiiotool ("--pattern fill:left=-1,-0.5,0:right=1,0.25,0.5 2x1 3 -d int8 -o dumpint8.tif")
+command += oiiotool ("-echo dumpdata:int8 --dumpdata dumpint8.tif")
+command += oiiotool ("-echo dumpdata:int8:C --dumpdata:C=data dumpint8.tif")
 
 # Test --create-dir
 # Remove `folder1/` if it already exists in order to subsequent test run to pass
