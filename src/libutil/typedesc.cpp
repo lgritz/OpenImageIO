@@ -616,8 +616,8 @@ tostring(TypeDesc type, const void* data, const tostring_formatting& fmt)
                                  (unsigned char*)data);
     case TypeDesc::CHAR:
         return fmt.use_sprintf
-                   ? sprint_type(type, fmt.int_fmt, fmt, (char*)data)
-                   : format_type(type, "{:d}", fmt, (char*)data);
+                   ? sprint_type(type, fmt.int_fmt, fmt, (int8_t*)data)
+                   : format_type(type, "{:d}", fmt, (int8_t*)data);
     case TypeDesc::USHORT:
         return fmt.use_sprintf
                    ? sprint_type(type, fmt.uint_fmt ? fmt.uint_fmt : "%u", fmt,
@@ -747,7 +747,7 @@ to_ints(TypeDesc srctype, const void* src, T* dst, size_t n = 1)
     }
     if (srctype.basetype == TypeDesc::INT8) {
         for (size_t i = 0; i < n; ++i)
-            dst[i] = T(((const char*)src)[i]);
+            dst[i] = T(((const int8_t*)src)[i]);
         return true;
     }
     if (srctype.basetype == TypeDesc::UINT8) {
@@ -810,7 +810,7 @@ to_floats(TypeDesc srctype, const void* src, T* dst, size_t n = 1)
     }
     if (srctype.basetype == TypeDesc::INT8) {
         for (size_t i = 0; i < n; ++i)
-            dst[i] = T(((const char*)src)[i]);
+            dst[i] = T(((const int8_t*)src)[i]);
         return true;
     }
     if (srctype.basetype == TypeDesc::UINT8) {

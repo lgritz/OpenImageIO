@@ -313,7 +313,7 @@ ParamValue::get_string_indexed(int index) const
     } else if (element.basetype == TypeDesc::UINT8) {
         formatType<unsigned char>(*this, index, index + 1, "{}", out);
     } else if (element.basetype == TypeDesc::INT8) {
-        formatType<char>(*this, index, index + 1, "{}", out);
+        formatType<int8_t>(*this, index, index + 1, "{}", out);
     } else if (element.basetype == TypeDesc::PTR) {
         out += "ptr ";
         formatType<void*>(*this, index, index + 1, "{:p}", out);

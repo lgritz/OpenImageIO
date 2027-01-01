@@ -80,6 +80,16 @@ test_value_types()
     }
 
     {
+        // int8 is a signed number, even where plain char is unsigned
+        const char val[] = { char(-128), char(-1), char(127) };
+        ParamValue p("name", TypeDesc::INT8, 3, make_cspan(val));
+        OIIO_CHECK_EQUAL(p.get_string(), "-128, -1, 127");
+        OIIO_CHECK_EQUAL(p.get_string_indexed(0), "-128");
+        OIIO_CHECK_EQUAL(p.get_int_indexed(1), -1);
+        OIIO_CHECK_EQUAL(p.get_float_indexed(0), -128.0f);
+    }
+
+    {
         unsigned char val = 42;
         ret               = test_numeric(make_cspan(val), TypeDesc::UINT8);
         OIIO_CHECK_EQUAL(ret, "42");

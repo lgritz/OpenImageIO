@@ -219,6 +219,22 @@ test_convert_type_span()
         OIIO_CHECK_EQUAL(dst[1], 128.0f);
         OIIO_CHECK_EQUAL(dst[2], 255.0f);
     }
+    // int8 is signed, even on platforms where plain char is not
+    {
+        int8_t src[3] = { -128, -1, 127 };
+        int idst[3]   = { 0, 0, 0 };
+        float fdst[3] = { 0.0f, 0.0f, 0.0f };
+        OIIO_CHECK_ASSERT(convert_type(TypeInt8, as_bytes(src, 3), TypeInt,
+                                       as_writable_bytes(idst, 3), 3));
+        OIIO_CHECK_EQUAL(idst[0], -128);
+        OIIO_CHECK_EQUAL(idst[1], -1);
+        OIIO_CHECK_EQUAL(idst[2], 127);
+        OIIO_CHECK_ASSERT(convert_type(TypeInt8, as_bytes(src, 3), TypeFloat,
+                                       as_writable_bytes(fdst, 3), 3));
+        OIIO_CHECK_EQUAL(fdst[0], -128.0f);
+        OIIO_CHECK_EQUAL(fdst[1], -1.0f);
+        OIIO_CHECK_EQUAL(fdst[2], 127.0f);
+    }
 }
 
 
@@ -250,6 +266,7 @@ main(int /*argc*/, char* /*argv*/[])
     test_type<uint16_t>("uint16", TypeDesc(TypeDesc::UINT16), TypeUInt16, 1,
                         "1");
     test_type<int8_t>("int8", TypeDesc(TypeDesc::INT8), TypeInt8, 1, "1");
+    test_type<int8_t>("int8", TypeDesc(TypeDesc::INT8), TypeInt8, -8, "-8");
     test_type<uint8_t>("uint8", TypeDesc(TypeDesc::UINT8), TypeUInt8, 1, "1");
 
     // test_type<>("", TypeDesc(TypeDesc::UNKNOWN));
