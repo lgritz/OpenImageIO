@@ -285,6 +285,8 @@ inline bool is_common_pixel_type(TypeDesc t)
 
 // Macro to call a type-specialized version func<type>(R,...)
 // instantiated for EVERY pixel type we support.
+// INT8 pixels instantiate func<int8_t>, not func<char>, because plain
+// char is unsigned on some platforms.
 #define OIIO_DISPATCH_TYPES(ret,name,func,type,R,...)                   \
     switch (type.basetype) {                                            \
     case TypeDesc::FLOAT :                                              \
